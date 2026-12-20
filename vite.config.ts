@@ -22,5 +22,5 @@ export default defineConfig({
       },
     },
   ],
-  build: { outDir: 'dist/web', target: ['safari15', 'chrome100'] },
+  build: { outDir: 'dist', target: ['safari15', 'chrome100'] },
 });

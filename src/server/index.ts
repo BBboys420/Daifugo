@@ -17,7 +17,7 @@ if (trustLoopbackProxy && host !== '127.0.0.1' && host !== '::1') throw new Erro
 const app = express();
 app.disable('x-powered-by');
 const http = createServer(app);
-const dist = fileURLToPath(new URL('../web/', import.meta.url));
+const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
 const { router } = createApp(http, { origin, secure: Boolean(origin), trustLoopbackProxy });
 app.use((_request, response, next) => {
   const socketOrigin = origin?.replace(/^https:/, 'wss:') ?? '';
