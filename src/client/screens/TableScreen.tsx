@@ -6,7 +6,6 @@ import type { Card, Seat } from '../../domain/cards.js';
 import type { RoomAction, RoomView, SeatView } from '../../protocol/protocol.js';
 import { PlayingCard } from '../components/PlayingCard.js';
 import { EffectShow, hasEffectShow } from '../components/EffectShow.js';
-import { BattleCreature } from '../components/BattleCreature.js';
 import type { Seat as SeatId } from '../../domain/cards.js';
 
 const statusLabel: Record<SeatView['status'], string> = {
@@ -127,6 +126,8 @@ export function TableScreen({
   const positions = ['left', 'across', 'right'] as const;
   const seconds = view.turnDeadline ? Math.max(0, Math.ceil((view.turnDeadline - now) / 1000)) : null;
   const notice = view.notices.at(-1) ?? '';
+  const pile = view.field ? view.plays.at(-1)?.pile : undefined;
+  const under = pile === undefined ? undefined : view.plays.filter((play) => play.pile === pile).at(-2);
   const marks = [view.revolution ? '革命' : '', view.back ? '11バック' : '', view.suitLock ? '縛り' : '', view.numberLock ? '縛り' : ''].filter(
     Boolean,
   );
@@ -167,72 +168,85 @@ export function TableScreen({
     heard.notice = latest;
   }, [heard, sound, view]);
 
+  const opponents = around.map((seat, index) =>
+    seat ? (
+      <article
+        key={seat.seat}
+        className={`opponent ${positions[index]}${view.turn === seat.seat ? ' acting' : ''}`}
+        data-seat={seat.seat}
+        aria-current={view.turn === seat.seat ? 'true' : undefined}
+      >
+        {view.turn === seat.seat && <p className="turn-chip">この人の番</p>}
+        <div className="back-fan" aria-hidden="true">
+          {Array.from({ length: Math.min(seat.count, 8) }, (_, cardIndex) => (
+            <span
+              key={cardIndex}
+              className="card-back"
+              style={{ transform: `translateX(${(cardIndex - 3) * 7}px) rotate(${(cardIndex - 3) * 4}deg)` }}
+            />
+          ))}
+        </div>
+        <p className="seat-meta" data-testid={`seat-${seat.seat}`}>
+          {seat.count}枚
+          {seat.status === 'passed' && <em className="pass-bubble">パス</em>}
+          {statusLabel[seat.status] && seat.status !== 'passed' && <small>{statusLabel[seat.status]}</small>}
+        </p>
+      </article>
+    ) : null,
+  );
+
   return (
     <main className={`${yourTurn ? 'match your-turn' : 'match'}`} onPointerDown={() => sound.unlock()}>
-      <section className="felt-table" aria-label="対戦の場">
-        {around.map((seat, index) =>
-          seat ? (
-            <article
-              key={seat.seat}
-              className={`opponent ${positions[index]}${view.turn === seat.seat ? ' acting' : ''}`}
-              data-seat={seat.seat}
-            >
-              <div className="fighter" aria-hidden="true">
-                <BattleCreature seat={seat.seat} facing="front" />
-              </div>
-              <div className="back-fan" aria-hidden="true">
-                {Array.from({ length: Math.min(seat.count, 8) }, (_, cardIndex) => (
-                  <span
-                    key={cardIndex}
-                    className="card-back"
-                    style={{ transform: `translateX(${(cardIndex - 3) * 7}px) rotate(${(cardIndex - 3) * 4}deg)` }}
-                  />
-                ))}
-              </div>
-              <p className="seat-meta" data-testid={`seat-${seat.seat}`}>
-                {seat.count}枚
-                {seat.status === 'passed' && <em className="pass-bubble">パス</em>}
-                {statusLabel[seat.status] && seat.status !== 'passed' && <small>{statusLabel[seat.status]}</small>}
-              </p>
-            </article>
-          ) : null,
-        )}
-        <EffectShow notice={notice} stamp={view.version} />
-        <div className={`fighter self-fighter${yourTurn ? ' acting' : ''}`} aria-hidden="true">
-          <BattleCreature seat={view.you} facing="back" />
-        </div>
-        <div className="table-center" aria-live="polite">
-          {notice && !hasEffectShow(notice) && (
-            <p key={`${notice}-${view.version}`} className="effect-banner">
-              {notice}
-            </p>
-          )}
-          {view.field ? (
-            <div key={view.field.cards.join()} className="field-play">
-              <div className="played">
-                {view.field.cards.map((card) => (
-                  <PlayingCard key={card} card={card} />
-                ))}
-              </div>
-              <strong>{view.field.label}</strong>
-            </div>
-          ) : (
-            <p className="empty-field">場は流れています</p>
-          )}
-        </div>
-        <p className="turn-status" data-testid="turn-status">
-          {headline}
+      <p className="turn-status" data-testid="turn-status">
+        {headline}
+      </p>
+      {marks.length > 0 && (
+        <p className="table-marks">
+          {marks.map((mark) => (
+            <span key={mark}>{mark}</span>
+          ))}
         </p>
-        {marks.length > 0 && (
-          <p className="table-marks">
-            {marks.map((mark) => (
-              <span key={mark}>{mark}</span>
-            ))}
-          </p>
-        )}
+      )}
+      <section className="table-stage" aria-label="対戦の場">
+        {opponents[1]}
+        <div className="table-row">
+          {opponents[0]}
+          <section className="felt-table" aria-label="場のカード">
+            <EffectShow notice={notice} stamp={view.version} />
+            <div className="table-center" aria-live="polite">
+              {notice && !hasEffectShow(notice) && (
+                <p key={`${notice}-${view.version}`} className="effect-banner">
+                  {notice}
+                </p>
+              )}
+              {view.field ? (
+                <div className="field-stack">
+                  {under && (
+                    <div className="field-under" aria-label="直前の場のカード">
+                      <div className="played">
+                        {under.cards.map((card) => (
+                          <PlayingCard key={card} card={card} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div key={view.field.cards.join()} className="field-play">
+                    <div className="played">
+                      {view.field.cards.map((card) => (
+                        <PlayingCard key={card} card={card} />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </section>
+          {opponents[2]}
+        </div>
       </section>
 
-      <section className="hand-panel">
+      <section className={`hand-panel${yourTurn ? ' acting' : ''}`} aria-current={yourTurn ? 'true' : undefined}>
+        {yourTurn && <p className="turn-chip self-chip">あなたの番</p>}
         {choice?.type === 'bomb' && (
           <section className="choice">
             <div className="row">

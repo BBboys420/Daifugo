@@ -9,6 +9,10 @@ test('keeps the lobby and table usable on a phone width', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.getByTestId('start-match').click();
   await expect(page.getByLabel('手札')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('.fighter')).toHaveCount(4);
+  await expect(page.locator('.fighter')).toHaveCount(0);
+  await expect(page.getByTestId('turn-status')).toBeVisible();
+  await expect(page.locator('.opponent.acting, .hand-panel.acting')).toHaveCount(1);
+  await expect(page.locator('.felt-table').getByLabel('手札')).toHaveCount(0);
+  await expect(page.locator('.field-play strong')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });

@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Difficulty } from '../../cpu/strategy.js';
 import type { RoomView, RoomAction } from '../../protocol/protocol.js';
 import { RulesPanel } from '../components/RulesPanel.js';
-import { preloadCreatures } from '../creatures.js';
 
 export function LobbyScreen({
   view,
@@ -11,9 +10,6 @@ export function LobbyScreen({
   view: RoomView;
   send: (action: RoomAction) => Promise<void>;
 }) {
-  useEffect(() => {
-    preloadCreatures();
-  }, []);
   const host = view.you === view.host;
   const invite = `${location.origin}/room/${view.code}`;
   const [difficulty, setDifficulty] = useState<Difficulty>('normal');

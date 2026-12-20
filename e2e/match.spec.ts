@@ -39,15 +39,28 @@ test('starts a cpu match, plays or passes, and can reach results', async ({ page
   await startSolo(page);
   await expect(page.getByLabel('手札')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.portrait')).toHaveCount(0);
-  await expect(page.locator('.fighter')).toHaveCount(4);
+  await expect(page.locator('.fighter')).toHaveCount(0);
+  await expect(page.getByTestId('turn-status')).toBeVisible();
+  await expect(page.locator('.opponent.acting, .hand-panel.acting')).toHaveCount(1);
+  await expect(page.locator('.felt-table').getByLabel('手札')).toHaveCount(0);
+  await expect(page.locator('.hand-panel').getByLabel('手札')).toBeVisible();
+  await expect(page.locator('.field-play strong')).toHaveCount(0);
+  await expect(page.locator('.field-under')).toHaveCount(0);
   await expect(page.getByRole('group', { name: '効果音の種類' })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'ステージ' })).toHaveCount(0);
   await expect(page.getByLabel('リアクション')).toHaveCount(0);
+  let sawUnder = false;
   for (let step = 0; step < 250; step++) {
     if (await page.getByRole('heading', { name: '対戦結果' }).isVisible().catch(() => false)) break;
+    if (!sawUnder && (await page.locator('.field-under .card').count()) > 0) {
+      sawUnder = true;
+      await expect(page.locator('.field-play .card').first()).toBeVisible();
+      await expect(page.locator('.field-play strong')).toHaveCount(0);
+    }
     await act(page);
     await page.waitForTimeout(80);
   }
+  expect(sawUnder).toBe(true);
   await expect(page.getByRole('heading', { name: '対戦結果' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('next-game')).toBeVisible();
   await page.getByTestId('next-game').click();

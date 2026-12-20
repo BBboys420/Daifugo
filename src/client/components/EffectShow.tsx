@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 const shows: Record<string, { title: string; kind: string }> = {
-  '7渡し': { title: 'リーフがカードをさらった！', kind: 'lizard' },
-  '12ボンバー': { title: 'ボルトが電撃を放った！', kind: 'spark' },
+  '7渡し': { title: '7渡し！', kind: 'lizard' },
+  '12ボンバー': { title: '12ボンバー！', kind: 'spark' },
   革命: { title: '革命！強さがひっくり返る', kind: 'crown' },
   階段革命: { title: '階段革命！', kind: 'crown' },
   革命返し: { title: '革命返し！', kind: 'crown' },
@@ -58,9 +58,7 @@ export function EffectShow({ notice, stamp }: { notice: string; stamp: number })
   return (
     <div className={`effect-show ${show.kind}`} role="status">
       <div className="effect-actor" aria-hidden="true">
-        {show.kind === 'lizard' && <img src="/creatures/leaf-front.webp" alt="" />}
-        {show.kind === 'spark' && <img src="/creatures/glow-front.webp" alt="" />}
-        {show.kind !== 'lizard' && show.kind !== 'spark' && <span className="effect-burst" />}
+        <span className="effect-burst" />
       </div>
       <strong>{show.title}</strong>
     </div>
