@@ -35,7 +35,16 @@ export const presetNames = { basic: '基本', federation: '連盟4人制ベー�
   string
 >;
 
-const basicEnabled = new Set<RuleKey>(['wild', 'revolution', 'eightCut']);
+const basicEnabled = new Set<RuleKey>([
+  'wild',
+  'revolution',
+  'eightCut',
+  'fiveSkip',
+  'sevenPass',
+  'tenDiscard',
+  'jackBack',
+  'queenBomb',
+]);
 const federationEnabled = new Set<RuleKey>([
   ...basicEnabled,
   'stairs',

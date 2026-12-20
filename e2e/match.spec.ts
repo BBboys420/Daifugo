@@ -22,10 +22,36 @@ async function act(page: Page) {
   }
   const play = page.getByTestId('play-cards');
   const pass = page.getByTestId('pass-turn');
+  const bomb = page.locator('.choice button').first();
+  if (await bomb.isVisible().catch(() => false)) {
+    await bomb.click();
+    return;
+  }
+  const skipFour = page.getByRole('button', { name: '見送る' });
+  if (await skipFour.isVisible().catch(() => false)) {
+    const four = page.locator('.hand .card.playable').first();
+    if (await four.count()) {
+      await four.click();
+      if (await play.isEnabled()) {
+        await play.click();
+        return;
+      }
+    }
+    await skipFour.click();
+    return;
+  }
   const move = page.getByTestId('legal-moves').locator('[data-cards]').first();
   if (await move.count()) {
     const cards = (await move.getAttribute('data-cards'))?.split(',') ?? [];
     for (const card of cards) await page.locator(`[data-card="${card}"]`).click();
+    if (await play.isEnabled()) {
+      await play.click();
+      return;
+    }
+  }
+  const choiceCard = page.locator('.hand .card.playable').first();
+  if ((await choiceCard.count()) && (await play.isEnabled().catch(() => false)) === false) {
+    await choiceCard.click();
     if (await play.isEnabled()) {
       await play.click();
       return;

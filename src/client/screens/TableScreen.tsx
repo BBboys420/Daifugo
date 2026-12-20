@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { effectiveReverse } from '../../domain/moves.js';
 import { explainSelection, unplayableText } from '../../domain/explain.js';
 import { interpretSelection } from '../../domain/moves.js';
@@ -45,6 +45,8 @@ export function TableScreen({
   };
 }) {
   const [selected, setSelected] = useState<Card[]>([]);
+  const [heldPlay, setHeldPlay] = useState<{ cards: Card[]; under?: Card[] } | null>(null);
+  const holdTimer = useRef(0);
   const choice = view.choice;
   const now = useNow(!!view.turnDeadline);
   const yourTurn = view.turn === view.you;
@@ -93,6 +95,21 @@ export function TableScreen({
   useEffect(() => {
     setSelected([]);
   }, [view.revision, view.pending, view.turn]);
+
+  useEffect(() => {
+    if (view.field) return;
+    const last = view.plays.at(-1);
+    if (!last) return;
+    const previous = view.plays.at(-2);
+    setHeldPlay({
+      cards: last.cards,
+      under: previous && previous.pile === last.pile ? previous.cards : undefined,
+    });
+    window.clearTimeout(holdTimer.current);
+    holdTimer.current = window.setTimeout(() => setHeldPlay(null), 1800);
+  }, [view.field, view.version]);
+
+  useEffect(() => () => window.clearTimeout(holdTimer.current), []);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -220,20 +237,20 @@ export function TableScreen({
                   {notice}
                 </p>
               )}
-              {view.field ? (
+              {heldPlay || view.field ? (
                 <div className="field-stack">
-                  {under && (
+                  {(heldPlay ? heldPlay.under : under?.cards) && (
                     <div className="field-under" aria-label="直前の場のカード">
                       <div className="played">
-                        {under.cards.map((card) => (
+                        {(heldPlay ? heldPlay.under : under?.cards)?.map((card) => (
                           <PlayingCard key={card} card={card} />
                         ))}
                       </div>
                     </div>
                   )}
-                  <div key={view.field.cards.join()} className="field-play">
+                  <div key={(heldPlay?.cards ?? view.field?.cards ?? []).join()} className="field-play">
                     <div className="played">
-                      {view.field.cards.map((card) => (
+                      {(heldPlay?.cards ?? view.field?.cards ?? []).map((card) => (
                         <PlayingCard key={card} card={card} />
                       ))}
                     </div>
