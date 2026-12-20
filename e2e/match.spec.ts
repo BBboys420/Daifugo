@@ -1,0 +1,72 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function startSolo(page: Page) {
+  await page.goto('/');
+  await page.getByLabel('ニックネーム').fill('ホスト');
+  await page.getByTestId('enter-room').click();
+  await expect(page.getByRole('heading', { name: 'ロビー' })).toBeVisible();
+  await page.getByTestId('start-match').click();
+}
+
+async function act(page: Page) {
+  if (await page.getByRole('heading', { name: '対戦結果' }).isVisible().catch(() => false)) return;
+  if (await page.getByRole('heading', { name: '階級交換' }).isVisible().catch(() => false)) {
+    const confirm = page.getByRole('button', { name: '交換する' });
+    if (await confirm.isVisible().catch(() => false)) {
+      const playable = page.locator('.hand .card.playable');
+      const count = await playable.count();
+      for (let i = 0; i < count && !(await confirm.isEnabled()); i++) await playable.nth(i).click();
+      if (await confirm.isEnabled()) await confirm.click();
+    }
+    return;
+  }
+  const play = page.getByTestId('play-cards');
+  const pass = page.getByTestId('pass-turn');
+  const move = page.getByTestId('legal-moves').locator('[data-cards]').first();
+  if (await move.count()) {
+    const cards = (await move.getAttribute('data-cards'))?.split(',') ?? [];
+    for (const card of cards) await page.locator(`[data-card="${card}"]`).click();
+    if (await play.isEnabled()) {
+      await play.click();
+      return;
+    }
+  }
+  if (await pass.isEnabled().catch(() => false)) await pass.click();
+}
+
+test('starts a cpu match, plays or passes, and can reach results', async ({ page }) => {
+  test.setTimeout(120_000);
+  await startSolo(page);
+  await expect(page.getByLabel('手札')).toBeVisible({ timeout: 15_000 });
+  for (let step = 0; step < 250; step++) {
+    if (await page.getByRole('heading', { name: '対戦結果' }).isVisible().catch(() => false)) break;
+    await act(page);
+    await page.waitForTimeout(80);
+  }
+  await expect(page.getByRole('heading', { name: '対戦結果' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('next-game')).toBeVisible();
+  await page.getByTestId('next-game').click();
+  await expect(page.getByLabel('手札')).toBeVisible({ timeout: 10_000 });
+});
+
+test('lets a second browser join from the invite link', async ({ browser }) => {
+  const hostContext = await browser.newContext();
+  const guestContext = await browser.newContext();
+  const host = await hostContext.newPage();
+  await host.goto('/');
+  await host.getByLabel('ニックネーム').fill('ホスト');
+  await host.getByTestId('enter-room').click();
+  await expect(host.getByRole('heading', { name: 'ロビー' })).toBeVisible();
+  const url = host.url();
+  expect(url).toMatch(/\/room\/[a-f0-9]{16}$/);
+  const guest = await guestContext.newPage();
+  await guest.goto(url);
+  await expect(guest.getByLabel('ニックネーム')).toBeVisible();
+  await guest.getByLabel('ニックネーム').fill('ゲスト');
+  await guest.getByTestId('enter-room').click();
+  await expect(guest.getByRole('heading', { name: 'ロビー' })).toBeVisible({ timeout: 10_000 });
+  await expect(guest.getByText('ゲスト')).toBeVisible();
+  await expect(host.getByText('ゲスト')).toBeVisible();
+  await hostContext.close();
+  await guestContext.close();
+});
