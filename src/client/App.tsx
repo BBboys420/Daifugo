@@ -43,7 +43,14 @@ export function App() {
         </a>
         <div className="header-actions">
           {view && <span>{status === 'connected' ? '接続中' : status === 'reconnecting' ? '再接続中' : status}</span>}
-          <button type="button" aria-pressed={sound.enabled} onClick={sound.toggle}>
+          <button
+            type="button"
+            aria-pressed={sound.enabled}
+            onClick={() => {
+              sound.unlock();
+              sound.toggle();
+            }}
+          >
             {sound.enabled ? '効果音オン' : '効果音オフ'}
           </button>
           <a href="/guide">遊び方</a>

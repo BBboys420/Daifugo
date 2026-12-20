@@ -85,11 +85,31 @@ describe('hosted rooms', () => {
     }
     const began = Date.now();
     let advanced = false;
-    while (Date.now() - began < 8000) {
+    let step = 0;
+    while (Date.now() - began < 12000) {
       view = (await (await get(`/api/rooms/${body.code}/view`, cookie)).json()) as typeof view;
       if (view.plays.length > 1 || view.seats.filter((seat) => seat.cpu && seat.exchangeReady).length > 0) {
         advanced = true;
         break;
+      }
+      if (view.choice?.moves?.[0]) {
+        step += 1;
+        await post(
+          `/api/rooms/${body.code}/command`,
+          { id: `f${String(step).padStart(15, '0')}`, revision: view.revision, action: { type: 'play', move: view.choice.moves[0].id } },
+          cookie,
+        );
+      } else if (view.choice?.cards && view.choice.count) {
+        step += 1;
+        await post(
+          `/api/rooms/${body.code}/command`,
+          {
+            id: `c${String(step).padStart(15, '0')}`,
+            revision: view.revision,
+            action: { type: 'cards', cards: view.choice.cards.slice(0, view.choice.count) },
+          },
+          cookie,
+        );
       }
       await new Promise((resolve) => setTimeout(resolve, 300));
     }

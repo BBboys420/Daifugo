@@ -53,7 +53,7 @@ export function TableScreen({
   view: RoomView;
   send: (action: RoomAction) => Promise<void>;
   error: string;
-  sound: { playSeat: (seat: SeatId) => void; playEffect: (notice: string) => void };
+  sound: { playSeat: (seat: SeatId) => void; playEffect: (notice: string) => void; unlock: () => void };
   stage: StageId;
   onStage: (stage: StageId) => void;
 }) {
@@ -161,13 +161,16 @@ export function TableScreen({
     if (heard.version === view.version) return;
     heard.version = view.version;
     const last = view.plays.at(-1);
-    if (last && view.field?.seat === last.seat) sound.playSeat(last.seat);
+    if (last) sound.playSeat(last.seat);
     const latest = view.notices.at(-1);
     if (latest) sound.playEffect(latest);
   }, [heard, sound, view.field?.seat, view.notices, view.plays, view.version]);
 
   return (
-    <main className={`${yourTurn ? 'match your-turn' : 'match'} stage-${stage}`}>
+    <main
+      className={`${yourTurn ? 'match your-turn' : 'match'} stage-${stage}`}
+      onPointerDown={() => sound.unlock()}
+    >
       <StagePicker stage={stage} onChange={onStage} />
       <section className="felt-table" aria-label="対戦の場">
         <div className="match-heading">
