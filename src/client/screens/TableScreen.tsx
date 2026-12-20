@@ -282,6 +282,14 @@ export function TableScreen({
             <strong>{you?.name}</strong>
             <span>あなた · {view.hand.length}枚</span>
             {you?.status === 'passed' && <em className="pass-bubble self-bubble">パス</em>}
+            {freshReactions
+              .filter((reaction) => reaction.seat === view.you && !reaction.target)
+              .slice(-1)
+              .map((reaction) => (
+                <em key={reaction.at} className="chat-bubble self-bubble">
+                  {stampLabel[reaction.stamp]}
+                </em>
+              ))}
           </div>
           <div className="rule-chips">
             {rules.map((rule) => (

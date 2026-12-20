@@ -322,7 +322,9 @@ button.nameplate {
   .opponent { width: 30%; }
   .opponent.left, .opponent.right { top: 48%; }
   .opponent.across { width: 46%; }
-  .table-center { width: 46%; top: 42%; }
+  .table-center { width: 42%; top: 54%; }
+  .opponent.across { top: 2px; }
+  .field-play p { display: none; }
   .back-fan { height: 34px; width: 58px; }
   .card-back { width: 22px; height: 32px; }
   .nameplate { padding-right: 8px; }
