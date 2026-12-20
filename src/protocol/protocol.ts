@@ -15,9 +15,9 @@ export type RoomAction =
   | { type: 'start'; difficulty?: Difficulty }
   | { type: 'next' }
   | { type: 'newSet' }
-  | { type: 'react'; stamp: Stamp };
+  | { type: 'react'; stamp: Stamp; target?: Seat };
 
-export const stamps = ['nice', 'wow', 'think', 'gg'] as const;
+export const stamps = ['nice', 'wow', 'think', 'gg', 'hurry', 'poke', 'attack'] as const;
 export type Stamp = (typeof stamps)[number];
 
 export type Command = { id: string; revision: number; action: RoomAction };
@@ -65,7 +65,7 @@ export type RoomView = {
   results: Placement[] | null;
   stats: MatchStats;
   turnDeadline: number | null;
-  reactions: { seat: Seat; stamp: Stamp; at: number }[];
+  reactions: { seat: Seat; stamp: Stamp; at: number; target?: Seat }[];
   connection: 'connected' | 'replaced';
 };
 

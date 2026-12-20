@@ -9,7 +9,15 @@ import { EffectShow } from '../components/EffectShow.js';
 import { SeatPortrait } from '../components/SeatPortrait.js';
 import type { Seat as SeatId } from '../../domain/cards.js';
 
-const stampLabel: Record<Stamp, string> = { nice: 'ナイス', wow: 'おお', think: 'うーん', gg: 'GG' };
+const stampLabel: Record<Stamp, string> = {
+  nice: 'ナイス',
+  wow: 'おお',
+  think: 'うーん',
+  gg: 'GG',
+  hurry: '早くして！',
+  poke: 'ぺしっ',
+  attack: '攻撃！',
+};
 const statusLabel: Record<SeatView['status'], string> = {
   active: '',
   passed: 'パス',
@@ -44,6 +52,7 @@ export function TableScreen({
   sound: { playSeat: (seat: SeatId) => void; playEffect: (notice: string) => void };
 }) {
   const [selected, setSelected] = useState<Card[]>([]);
+  const [aimed, setAimed] = useState<Seat | null>(null);
   const choice = view.choice;
   const now = useNow(!!view.turnDeadline || view.reactions.length > 0);
   const yourTurn = view.turn === view.you;
@@ -170,7 +179,12 @@ export function TableScreen({
                   <span key={cardIndex} className="card-back" style={{ transform: `translateX(${(cardIndex - 3) * 7}px) rotate(${(cardIndex - 3) * 4}deg)` }} />
                 ))}
               </div>
-              <div className="nameplate">
+              <button
+                type="button"
+                className="nameplate seat-hit"
+                data-testid={`seat-${seat.seat}`}
+                onClick={() => setAimed(seat.seat)}
+              >
                 <SeatPortrait seat={seat.seat} />
                 <div>
                   <strong>{seat.name}</strong>
@@ -180,18 +194,59 @@ export function TableScreen({
                 {statusLabel[seat.status] && seat.status !== 'passed' && <small>{statusLabel[seat.status]}</small>}
                 {!seat.connected && <small>切断中</small>}
                 {freshReactions
-                  .filter((reaction) => reaction.seat === seat.seat)
+                  .filter((reaction) => reaction.target === seat.seat || (!reaction.target && reaction.seat === seat.seat))
                   .slice(-1)
                   .map((reaction) => (
                     <em key={reaction.at} className="chat-bubble">
-                      {stampLabel[reaction.stamp]}
+                      {reaction.stamp === 'hurry' || reaction.stamp === 'poke' || reaction.stamp === 'attack'
+                        ? `${seatName(view, reaction.seat)}：${stampLabel[reaction.stamp]}`
+                        : stampLabel[reaction.stamp]}
                     </em>
                   ))}
-              </div>
+              </button>
+              {aimed === seat.seat && (
+                <div className="seat-actions">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAimed(null);
+                      void send({ type: 'react', stamp: 'hurry', target: seat.seat });
+                    }}
+                  >
+                    早くして
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAimed(null);
+                      void send({ type: 'react', stamp: 'poke', target: seat.seat });
+                    }}
+                  >
+                    叩く
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAimed(null);
+                      void send({ type: 'react', stamp: 'attack', target: seat.seat });
+                    }}
+                  >
+                    攻撃
+                  </button>
+                </div>
+              )}
             </article>
           ) : null,
         )}
         <EffectShow notice={notice} stamp={view.version} />
+        {freshReactions
+          .filter((reaction) => reaction.stamp === 'attack' && reaction.target !== undefined)
+          .slice(-1)
+          .map((reaction) => (
+            <div key={reaction.at} className={`attack-flight to-${reaction.target}`} aria-hidden="true">
+              <SeatPortrait seat={reaction.seat} />
+            </div>
+          ))}
         <div className="table-center" aria-live="polite">
           {notice && (
             <p key={`${notice}-${view.version}`} className="effect-banner">
@@ -329,7 +384,10 @@ export function TableScreen({
             {view.reactions.slice(-4).map((reaction) => (
               <li key={`${reaction.at}-${reaction.seat}`}>
                 <strong>{seatName(view, reaction.seat)}</strong>
-                <span>{stampLabel[reaction.stamp]}</span>
+                <span>
+                  {stampLabel[reaction.stamp]}
+                  {reaction.target !== undefined ? ` → ${seatName(view, reaction.target)}` : ''}
+                </span>
               </li>
             ))}
           </ol>

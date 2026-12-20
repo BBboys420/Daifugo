@@ -210,7 +210,7 @@ input, select { background: #0f241d; color: inherit; border: 1px solid var(--lin
 .your-turn .turn-status { background: #ffd84a; color: #2a210c; border-color: #fff1a8; }
 .effect-show {
   position: absolute;
-  inset: 18% 12% auto;
+  inset: 28% 18% auto;
   z-index: 4;
   display: grid;
   justify-items: center;
@@ -226,8 +226,46 @@ input, select { background: #0f241d; color: inherit; border: 1px solid var(--lin
   font-size: 1.15rem;
 }
 .effect-actor svg { width: min(220px, 46vw); height: auto; filter: drop-shadow(0 8px 0 #0003); }
-.effect-show.lizard .effect-actor { animation: dash 1.2s ease; }
-.effect-show.spark .effect-actor { animation: shock 0.7s ease; }
+.effect-show.lizard .effect-actor { animation: dash 1.8s ease; }
+.effect-show.spark .effect-actor { animation: shock 1.4s ease; }
+.effect-show { animation: rise 0.35s ease; }
+button.nameplate {
+  color: inherit;
+  font: inherit;
+  min-height: 0;
+}
+.seat-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.seat-actions button {
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid #ffe08a;
+  background: #fff4c2;
+  color: #3a2a08;
+  font-size: 0.78rem;
+}
+.attack-flight {
+  position: absolute;
+  z-index: 5;
+  width: 54px;
+  pointer-events: none;
+  animation: fly-attack 0.9s ease forwards;
+}
+.attack-flight .portrait { width: 54px; height: 54px; }
+.attack-flight.to-0 { left: 12%; bottom: 8%; }
+.attack-flight.to-1 { left: 8%; top: 46%; }
+.attack-flight.to-2 { left: 46%; top: 10%; }
+.attack-flight.to-3 { right: 8%; top: 46%; }
+@keyframes fly-attack {
+  from { transform: translate(40%, 80%) scale(0.6); opacity: 0; }
+  40% { opacity: 1; transform: translate(0, 0) scale(1.15); }
+  to { transform: translate(0, -8%) scale(1); opacity: 0; }
+}
 .effect-burst {
   width: 84px;
   height: 84px;

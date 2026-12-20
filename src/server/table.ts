@@ -31,7 +31,7 @@ export type Table = Room & {
   turnDeadline: number | null;
   cpuDueAt: number | null;
   lastActions: (string | null)[];
-  reactions: { seat: Seat; stamp: Stamp; at: number }[];
+  reactions: { seat: Seat; stamp: Stamp; at: number; target?: Seat }[];
   difficulty: Difficulty;
 };
 
@@ -69,7 +69,11 @@ export const commandSchema = z.strictObject({
     z.strictObject({ type: z.literal('cards'), cards: z.enum(deckOf(2) as [string, ...string[]]).array().max(13) }),
     z.strictObject({ type: z.literal('bomb'), rank: rankSchema }),
     z.strictObject({ type: z.literal('skipFour') }),
-    z.strictObject({ type: z.literal('react'), stamp: z.enum(stamps) }),
+    z.strictObject({
+      type: z.literal('react'),
+      stamp: z.enum(stamps),
+      target: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).optional(),
+    }),
   ]),
 });
 
@@ -146,7 +150,9 @@ function labelAction(action: RoomAction): string {
 
 export function applyTable(table: Table, seat: Seat, command: RoomAction): Ack {
   if (command.type === 'react') {
-    table.reactions = [...table.reactions.slice(-7), { seat, stamp: command.stamp, at: Date.now() }];
+    const target = command.target;
+    if (target !== undefined && (target === seat || !table.players[target])) return fail(errorText.illegal, 'illegal');
+    table.reactions = [...table.reactions.slice(-7), { seat, stamp: command.stamp, at: Date.now(), target }];
     return { ok: true };
   }
   if (command.type === 'settings' || command.type === 'start' || command.type === 'next' || command.type === 'newSet') {

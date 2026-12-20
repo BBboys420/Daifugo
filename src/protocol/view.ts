@@ -20,7 +20,7 @@ export function viewFor(input: {
   stats: MatchStats;
   turnDeadline: number | null;
   lastActions: (string | null)[];
-  reactions: { seat: Seat; stamp: Stamp; at: number }[];
+  reactions: { seat: Seat; stamp: Stamp; at: number; target?: Seat }[];
   replaced?: boolean;
 }): RoomView {
   const { room, you, game, stats } = input;

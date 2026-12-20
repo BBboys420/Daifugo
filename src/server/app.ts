@@ -50,7 +50,7 @@ type LiveRoom = Room & {
   turnTimer: ReturnType<typeof setTimeout> | null;
   turnDeadline: number | null;
   lastActions: (string | null)[];
-  reactions: { seat: Seat; stamp: Stamp; at: number }[];
+  reactions: { seat: Seat; stamp: Stamp; at: number; target?: Seat }[];
   difficulty: Difficulty;
 };
 
@@ -106,7 +106,11 @@ const commandSchema = z.strictObject({
     z.strictObject({ type: z.literal('cards'), cards: z.enum(deckOf(2) as [string, ...string[]]).array().max(13) }),
     z.strictObject({ type: z.literal('bomb'), rank: rankSchema }),
     z.strictObject({ type: z.literal('skipFour') }),
-    z.strictObject({ type: z.literal('react'), stamp: z.enum(stamps) }),
+    z.strictObject({
+      type: z.literal('react'),
+      stamp: z.enum(stamps),
+      target: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).optional(),
+    }),
   ]),
 });
 
@@ -231,7 +235,9 @@ export function createApp(http: HttpServer, options: AppOptions = {}) {
   function apply(room: LiveRoom, seat: Seat, command: RoomAction): Ack {
     const fail = (error: string, code?: string): Ack => ({ ok: false, error, code });
     if (command.type === 'react') {
-      room.reactions = [...room.reactions.slice(-7), { seat, stamp: command.stamp, at: Date.now() }];
+      const target = command.target;
+      if (target !== undefined && (target === seat || !room.players[target])) return { ok: false, error: errorText.illegal, code: 'illegal' };
+      room.reactions = [...room.reactions.slice(-7), { seat, stamp: command.stamp, at: Date.now(), target }];
       return { ok: true };
     }
     if (command.type === 'settings' || command.type === 'start' || command.type === 'next' || command.type === 'newSet') {
