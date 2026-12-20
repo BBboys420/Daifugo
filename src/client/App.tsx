@@ -21,34 +21,37 @@ export function App() {
   const code = route.kind === 'room' ? route.code : null;
   const { view, status, error, send } = useRoom(code);
   const sound = useSound();
+  const inMatch = view?.phase === 'playing';
 
   return (
     <div className="app">
-      <header className="site-header">
-        <a
-          className="brand"
-          href="/"
-          onClick={(event) => {
-            event.preventDefault();
-            go('/');
-          }}
-        >
-          大富豪
-        </a>
-        <div className="header-actions">
-          <button
-            type="button"
-            aria-pressed={sound.enabled}
-            onClick={() => {
-              sound.unlock();
-              sound.toggle();
+      {!inMatch && (
+        <header className="site-header">
+          <a
+            className="brand"
+            href="/"
+            onClick={(event) => {
+              event.preventDefault();
+              go('/');
             }}
           >
-            {sound.enabled ? '効果音オン' : '効果音オフ'}
-          </button>
-          <a href="/guide">遊び方</a>
-        </div>
-      </header>
+            大富豪
+          </a>
+          <div className="header-actions">
+            <button
+              type="button"
+              aria-pressed={sound.enabled}
+              onClick={() => {
+                sound.unlock();
+                sound.toggle();
+              }}
+            >
+              {sound.enabled ? '効果音オン' : '効果音オフ'}
+            </button>
+            <a href="/guide">遊び方</a>
+          </div>
+        </header>
+      )}
       {route.kind === 'home' && <EntryScreen />}
       {route.kind === 'guide' && <GuideScreen />}
       {route.kind === 'invalid' && <EntryScreen message="招待リンクの形式が正しくありません。" />}

@@ -131,19 +131,18 @@ export function TableScreen({
   const marks = [view.revolution ? '革命' : '', view.back ? '11バック' : '', view.suitLock ? '縛り' : '', view.numberLock ? '縛り' : ''].filter(
     Boolean,
   );
-  const headline = mustPass
-    ? `出せる札がありません。${seconds ?? 3}秒後にパス`
-    : choice?.type === 'turn'
-      ? 'あなたの番'
-      : choice?.type === 'seven'
-        ? '渡す札を選ぶ'
-        : choice?.type === 'ten'
-          ? '捨てる札を選ぶ'
-          : choice?.type === 'four'
-            ? '4を出すか見送る'
-            : choice?.type === 'bomb'
-              ? '数字を指定'
-              : '相手の番';
+  const cue = mustPass
+    ? `${seconds ?? 3}秒後にパス`
+    : choice?.type === 'seven'
+      ? '渡す札を選ぶ'
+      : choice?.type === 'ten'
+        ? '捨てる札を選ぶ'
+        : choice?.type === 'four'
+          ? '4を出すか見送る'
+          : choice?.type === 'bomb'
+            ? '数字を指定'
+            : '';
+  const you = view.seats.find((seat) => seat.seat === view.you);
   const heard = useMemo(() => ({ version: 0, turn: null as Seat | null, plays: 0, notice: '', passed: '' }), []);
   useEffect(() => {
     if (heard.version === view.version) return;
@@ -172,7 +171,7 @@ export function TableScreen({
     seat ? (
       <article
         key={seat.seat}
-        className={`opponent ${positions[index]}${view.turn === seat.seat ? ' acting' : ''}`}
+        className={`opponent zone ${positions[index]}${view.turn === seat.seat ? ' acting' : ''}`}
         data-seat={seat.seat}
         aria-current={view.turn === seat.seat ? 'true' : undefined}
       >
@@ -197,25 +196,27 @@ export function TableScreen({
 
   return (
     <main className={`${yourTurn ? 'match your-turn' : 'match'}`} onPointerDown={() => sound.unlock()}>
-      <p className="turn-status" data-testid="turn-status">
-        {headline}
-      </p>
-      {marks.length > 0 && (
-        <p className="table-marks">
-          {marks.map((mark) => (
-            <span key={mark}>{mark}</span>
-          ))}
-        </p>
-      )}
       <section className="table-stage" aria-label="対戦の場">
         {opponents[1]}
         <div className="table-row">
           {opponents[0]}
           <section className="felt-table" aria-label="場のカード">
             <EffectShow notice={notice} stamp={view.version} />
+            {marks.length > 0 && (
+              <p className="table-marks">
+                {marks.map((mark) => (
+                  <span key={mark}>{mark}</span>
+                ))}
+              </p>
+            )}
+            {cue && (
+              <p className="table-cue" data-testid="turn-status">
+                {cue}
+              </p>
+            )}
             <div className="table-center" aria-live="polite">
               {notice && !hasEffectShow(notice) && (
-                <p key={`${notice}-${view.version}`} className="effect-banner">
+                <p key={`${notice}-${view.version}`} className="effect-name table-notice">
                   {notice}
                 </p>
               )}
@@ -245,7 +246,8 @@ export function TableScreen({
         </div>
       </section>
 
-      <section className={`hand-panel${yourTurn ? ' acting' : ''}`} aria-current={yourTurn ? 'true' : undefined}>
+      <section className={`hand-panel zone${yourTurn ? ' acting' : ''}`} aria-current={yourTurn ? 'true' : undefined}>
+        {you && <p className="seat-name self-name">{you.name}</p>}
         {choice?.type === 'bomb' && (
           <section className="choice">
             <div className="row">

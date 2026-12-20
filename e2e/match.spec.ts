@@ -38,12 +38,15 @@ test('starts a cpu match, plays or passes, and can reach results', async ({ page
   test.setTimeout(120_000);
   await startSolo(page);
   await expect(page.getByLabel('手札')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('link', { name: '遊び方' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /効果音/ })).toHaveCount(0);
   await expect(page.locator('.portrait')).toHaveCount(0);
   await expect(page.locator('.fighter')).toHaveCount(0);
-  await expect(page.getByTestId('turn-status')).toBeVisible();
-  await expect(page.locator('.opponent.acting, .hand-panel.acting')).toHaveCount(1);
+  await expect(page.locator('.zone.acting')).toHaveCount(1);
   await expect(page.locator('.seat-name').first()).toBeVisible();
   await expect(page.getByText('この人の番')).toHaveCount(0);
+  await expect(page.getByText('あなたの番')).toHaveCount(0);
+  await expect(page.getByText('相手の番')).toHaveCount(0);
   await expect(page.locator('.felt-table').getByLabel('手札')).toHaveCount(0);
   await expect(page.locator('.hand-panel').getByLabel('手札')).toBeVisible();
   await expect(page.locator('.field-play strong')).toHaveCount(0);

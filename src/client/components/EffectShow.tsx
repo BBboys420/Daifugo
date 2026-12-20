@@ -1,26 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
 
 const shows: Record<string, { title: string; kind: string }> = {
-  '7渡し': { title: '7渡し！', kind: 'lizard' },
-  '12ボンバー': { title: '12ボンバー！', kind: 'spark' },
-  革命: { title: '革命！強さがひっくり返る', kind: 'crown' },
-  階段革命: { title: '階段革命！', kind: 'crown' },
-  革命返し: { title: '革命返し！', kind: 'crown' },
-  '8切り': { title: '8切り！場が流れる', kind: 'slash' },
+  '7渡し': { title: '7渡し', kind: 'pass' },
+  '12ボンバー': { title: '12ボンバー', kind: 'spark' },
+  革命: { title: '革命', kind: 'crown' },
+  階段革命: { title: '階段革命', kind: 'crown' },
+  革命返し: { title: '革命返し', kind: 'crown' },
+  '8切り': { title: '8切り', kind: 'slash' },
   場流し: { title: '場流し', kind: 'sweep' },
-  スート縛り: { title: 'マーク縛り！', kind: 'lock' },
-  数字縛り: { title: '数字縛り！', kind: 'lock' },
-  激縛: { title: '激縛！', kind: 'lock' },
-  '9リバース': { title: '9リバース！回りが逆になる', kind: 'crown' },
-  '11バック': { title: '11バック！強さが一時逆転', kind: 'crown' },
-  '10捨て': { title: '10捨て！', kind: 'slash' },
-  '4止め': { title: '4止め！', kind: 'lock' },
-  スペ3返し: { title: 'スペ3返し！', kind: 'slash' },
-  砂嵐: { title: '砂嵐！', kind: 'sweep' },
+  スート縛り: { title: 'マーク縛り', kind: 'lock' },
+  数字縛り: { title: '数字縛り', kind: 'lock' },
+  激縛: { title: '激縛', kind: 'lock' },
+  '9リバース': { title: '9リバース', kind: 'reverse' },
+  '11バック': { title: '11バック', kind: 'reverse' },
+  '10捨て': { title: '10捨て', kind: 'slash' },
+  '4止め': { title: '4止め', kind: 'lock' },
+  スペ3返し: { title: 'スペ3返し', kind: 'slash' },
+  砂嵐: { title: '砂嵐', kind: 'sweep' },
+  都落ち: { title: '都落ち', kind: 'sweep' },
+  反則上がり: { title: '反則上がり', kind: 'slash' },
 };
 
 function showFor(notice: string) {
-  return shows[notice] ?? (notice.startsWith('12ボンバー') ? shows['12ボンバー'] : notice.startsWith('5スキップ') ? { title: notice, kind: 'sweep' } : null);
+  return (
+    shows[notice] ??
+    (notice.startsWith('12ボンバー')
+      ? { title: notice, kind: 'spark' }
+      : notice.startsWith('5スキップ')
+        ? { title: notice, kind: 'sweep' }
+        : null)
+  );
 }
 
 export function hasEffectShow(notice: string) {
@@ -49,18 +58,17 @@ export function EffectShow({ notice, stamp }: { notice: string; stamp: number })
 
   useEffect(() => {
     if (!current) return;
-    const timer = window.setTimeout(() => setCurrent(null), 2400);
+    const timer = window.setTimeout(() => setCurrent(null), 2200);
     return () => window.clearTimeout(timer);
   }, [current]);
 
   const show = current ? showFor(current) : null;
   if (!show) return null;
   return (
-    <div className={`effect-show ${show.kind}`} role="status">
-      <div className="effect-actor" aria-hidden="true">
-        <span className="effect-burst" />
-      </div>
-      <strong>{show.title}</strong>
+    <div className={`effect-stage ${show.kind}`} role="status">
+      <span className="effect-veil" aria-hidden="true" />
+      <span className="effect-mark" aria-hidden="true" />
+      <strong className="effect-name">{show.title}</strong>
     </div>
   );
 }
