@@ -147,11 +147,23 @@ export function createApp(http: HttpServer, options: AppOptions = {}) {
   const metrics = { rooms: 0, connections: 0, commands: 0, errors: 0 };
 
   function originAllowed(request: IncomingMessage) {
-    if (request.headers['sec-fetch-site'] === 'cross-site') return false;
+    const site = request.headers['sec-fetch-site'];
+    if (typeof site === 'string' && site !== 'same-origin' && site !== 'none') return false;
     const origin = request.headers.origin;
-    if (!origin) return true;
+    if (!origin) return site === 'same-origin' || site === 'none';
     if (options.origin) return origin === options.origin;
-    return origin === `http://${request.headers.host}`;
+    try {
+      const url = new URL(origin);
+      return url.protocol === 'http:' || url.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
+  function cookieSecure(request: IncomingMessage) {
+    if (options.secure) return true;
+    const proto = request.headers['x-forwarded-proto'];
+    return proto === 'https';
   }
 
   function clientAddress(request: IncomingMessage) {
@@ -174,10 +186,10 @@ export function createApp(http: HttpServer, options: AppOptions = {}) {
     headers['cache-control'] = 'no-store';
   });
 
-  function bindCookie(response: Response, room: LiveRoom, token: string) {
+  function bindCookie(request: IncomingMessage, response: Response, room: LiveRoom, token: string) {
     response.cookie(cookieName(room.code), token, {
       httpOnly: true,
-      secure: options.secure,
+      secure: cookieSecure(request),
       sameSite: 'strict',
       path: '/',
       maxAge: 8 * 60 * 60 * 1000,
@@ -451,7 +463,7 @@ export function createApp(http: HttpServer, options: AppOptions = {}) {
     rooms.set(code, room);
     metrics.rooms = rooms.size;
     log('info', 'room.create', { room: code });
-    bindCookie(response, room, host.token!);
+    bindCookie(request, response, room, host.token!);
   });
 
   router.post('/api/rooms/:code/join', (request, response) => {
@@ -471,7 +483,7 @@ export function createApp(http: HttpServer, options: AppOptions = {}) {
     const token = seatToken(request, code);
     const existing = token && room.players.find((player) => player?.token === token);
     if (existing) {
-      bindCookie(response, room, token);
+      bindCookie(request, response, room, token);
       return;
     }
     const player = makePlayer(name, Date.now() + graceMs);
@@ -485,7 +497,7 @@ export function createApp(http: HttpServer, options: AppOptions = {}) {
       return;
     }
     log('info', 'room.join', { room: code });
-    bindCookie(response, room, player.token!);
+    bindCookie(request, response, room, player.token!);
     publish(room);
   });
 
