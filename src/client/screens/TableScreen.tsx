@@ -5,10 +5,12 @@ import { interpretSelection } from '../../domain/moves.js';
 import type { Card, Seat } from '../../domain/cards.js';
 import { stamps, type RoomAction, type RoomView, type SeatView, type Stamp } from '../../protocol/protocol.js';
 import { PlayingCard } from '../components/PlayingCard.js';
-import { EffectShow } from '../components/EffectShow.js';
-import { SeatPortrait } from '../components/SeatPortrait.js';
+import { EffectShow, hasEffectShow } from '../components/EffectShow.js';
+import { BattleCreature } from '../components/BattleCreature.js';
 import { StagePicker } from '../components/StagePicker.js';
+import { SoundPicker } from '../components/SoundPicker.js';
 import type { StageId } from '../stage.js';
+import type { PaletteId } from '../sound.js';
 import type { Seat as SeatId } from '../../domain/cards.js';
 
 const stampLabel: Record<Stamp, string> = {
@@ -49,13 +51,24 @@ export function TableScreen({
   sound,
   stage,
   onStage,
+  palette,
+  onPalette,
 }: {
   view: RoomView;
   send: (action: RoomAction) => Promise<void>;
   error: string;
-  sound: { playSeat: (seat: SeatId) => void; playEffect: (notice: string) => void; unlock: () => void };
+  sound: {
+    playSeat: (seat: SeatId) => void;
+    playPass: (seat: SeatId) => void;
+    playTurn: () => void;
+    playEffect: (notice: string) => void;
+    playStamp: (stamp: Stamp) => void;
+    unlock: () => void;
+  };
   stage: StageId;
   onStage: (stage: StageId) => void;
+  palette: PaletteId;
+  onPalette: (palette: PaletteId) => void;
 }) {
   const [selected, setSelected] = useState<Card[]>([]);
   const [aimed, setAimed] = useState<Seat | null>(null);
@@ -156,22 +169,49 @@ export function TableScreen({
             ? '12ボンバー：数字を指定してください'
             : `${current?.name ?? '相手'} の番です`;
   const freshReactions = view.reactions.filter((reaction) => now - reaction.at < 4000);
-  const heard = useMemo(() => ({ version: 0 }), []);
+  const heard = useMemo(() => ({ version: 0, turn: null as Seat | null, plays: 0, notice: '', reaction: 0, passed: '' }), []);
+  const attack = freshReactions.filter((reaction) => reaction.stamp === 'attack' && reaction.target !== undefined).at(-1);
   useEffect(() => {
     if (heard.version === view.version) return;
+    const first = heard.version === 0;
     heard.version = view.version;
     const last = view.plays.at(-1);
-    if (last) sound.playSeat(last.seat);
-    const latest = view.notices.at(-1);
-    if (latest) sound.playEffect(latest);
-  }, [heard, sound, view.field?.seat, view.notices, view.plays, view.version]);
+    if (!first && last && view.plays.length !== heard.plays) sound.playSeat(last.seat);
+    heard.plays = view.plays.length;
+    const passed = view.seats
+      .filter((seat) => seat.status === 'passed')
+      .map((seat) => seat.seat)
+      .join(',');
+    if (!first && passed && passed !== heard.passed) {
+      const newest = view.seats.find((seat) => seat.status === 'passed' && !heard.passed.split(',').includes(String(seat.seat)));
+      if (newest) sound.playPass(newest.seat);
+    }
+    heard.passed = passed;
+    if (!first && view.turn === view.you && heard.turn !== view.you) sound.playTurn();
+    heard.turn = view.turn;
+    const latest = view.notices.at(-1) ?? '';
+    if (!first && latest && latest !== heard.notice) sound.playEffect(latest);
+    heard.notice = latest;
+    const reaction = view.reactions.at(-1);
+    if (!first && reaction && reaction.at !== heard.reaction) sound.playStamp(reaction.stamp);
+    heard.reaction = reaction?.at ?? 0;
+  }, [heard, sound, view]);
 
   return (
     <main
       className={`${yourTurn ? 'match your-turn' : 'match'} stage-${stage}`}
       onPointerDown={() => sound.unlock()}
     >
-      <StagePicker stage={stage} onChange={onStage} />
+      <div className="match-tools">
+        <StagePicker stage={stage} onChange={onStage} />
+        <SoundPicker
+          palette={palette}
+          onChange={(next) => {
+            sound.unlock();
+            onPalette(next);
+          }}
+        />
+      </div>
       <section className="felt-table" aria-label="対戦の場">
         <div className="match-heading">
           <strong>セット {view.setNumber}</strong>
@@ -181,9 +221,12 @@ export function TableScreen({
           seat ? (
             <article
               key={seat.seat}
-              className={`opponent ${positions[index]}${view.turn === seat.seat ? ' acting' : ''}`}
+              className={`opponent ${positions[index]}${view.turn === seat.seat ? ' acting' : ''}${attack?.seat === seat.seat ? ' lunging' : ''}${attack?.target === seat.seat ? ' hit' : ''}`}
               data-seat={seat.seat}
             >
+              <div className="fighter" aria-hidden="true">
+                <BattleCreature seat={seat.seat} facing="front" />
+              </div>
               <div className="back-fan" aria-hidden="true">
                 {Array.from({ length: Math.min(seat.count, 8) }, (_, cardIndex) => (
                   <span key={cardIndex} className="card-back" style={{ transform: `translateX(${(cardIndex - 3) * 7}px) rotate(${(cardIndex - 3) * 4}deg)` }} />
@@ -195,7 +238,6 @@ export function TableScreen({
                 data-testid={`seat-${seat.seat}`}
                 onClick={() => setAimed(seat.seat)}
               >
-                <SeatPortrait seat={seat.seat} />
                 <div>
                   <strong>{seat.name}</strong>
                   <span>{seat.count}枚</span>
@@ -249,31 +291,26 @@ export function TableScreen({
           ) : null,
         )}
         <EffectShow notice={notice} stamp={view.version} />
-        {freshReactions
-          .filter((reaction) => reaction.stamp === 'attack' && reaction.target !== undefined)
-          .slice(-1)
-          .map((reaction) => (
-            <div key={reaction.at} className={`attack-flight to-${reaction.target}`} aria-hidden="true">
-              <SeatPortrait seat={reaction.seat} />
-            </div>
-          ))}
+        <div className={`fighter self-fighter${view.turn === view.you ? ' acting' : ''}${attack?.seat === view.you ? ' lunging' : ''}${attack?.target === view.you ? ' hit' : ''}`} aria-hidden="true">
+          <BattleCreature seat={view.you} facing="back" />
+        </div>
         <div className="table-center" aria-live="polite">
-          {notice && (
+          {notice && !hasEffectShow(notice) && (
             <p key={`${notice}-${view.version}`} className="effect-banner">
               {notice}
             </p>
           )}
           {view.field ? (
             <div key={view.field.cards.join()} className="field-play">
-              <p>
-                {seatName(view, view.field.seat)} が出しました
-              </p>
               <div className="played">
                 {view.field.cards.map((card) => (
                   <PlayingCard key={card} card={card} />
                 ))}
               </div>
               <strong>{view.field.label}</strong>
+              <p>
+                {seatName(view, view.field.seat)} が出しました
+              </p>
             </div>
           ) : (
             <p className="empty-field">場は流れています。好きな札を出せます。</p>
@@ -288,7 +325,6 @@ export function TableScreen({
       <section className="hand-panel">
         <div className="hand-heading">
           <div className="self">
-            <SeatPortrait seat={view.you} />
             <strong>{you?.name}</strong>
             <span>あなた · {view.hand.length}枚</span>
             {you?.status === 'passed' && <em className="pass-bubble self-bubble">パス</em>}

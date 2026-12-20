@@ -16,11 +16,21 @@ button:disabled { opacity: 0.5; cursor: default; }
 a { color: var(--accent); }
 :focus-visible { outline: 2px solid #ffde91; outline-offset: 3px; }
 .site-header {
-  display: flex; justify-content: space-between; align-items: center;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
   padding: 12px 16px; border-bottom: 1px solid var(--line);
 }
 .brand { font-weight: 700; text-decoration: none; color: inherit; }
-.header-actions { display: flex; gap: 12px; align-items: center; }
+.header-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.sound-picker { display: flex; gap: 6px; flex-wrap: wrap; }
+.sound-picker button {
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid #ffe08a;
+  background: #163e73;
+  color: #fff8ea;
+  padding: 0 10px;
+}
+.sound-picker button[aria-pressed="true"] { background: #ffd84a; color: #2a210c; }
 .landing, .lobby, .guide, .exchange, .results, .table { padding: 16px; max-width: 1100px; margin: 0 auto; }
 .landing { display: grid; gap: 24px; }
 @media (min-width: 800px) { .landing { grid-template-columns: 1.2fr 0.8fr; align-items: center; min-height: 70vh; } }
@@ -78,7 +88,8 @@ input, select { background: #0f241d; color: inherit; border: 1px solid var(--lin
 .match.stage-forest { background-image: linear-gradient(#12351fcc, #12351f88), url('/stages/forest.jpg'); }
 .match.stage-mountain { background-image: linear-gradient(#1d4f8c66, #1d4f8c44), url('/stages/mountain.jpg'); }
 .match.stage-lake { background-image: linear-gradient(#1d4f8c55, #1d4f8c33), url('/stages/lake.jpg'); }
-.stage-picker { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 12px 0; }
+.match-tools { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 8px 12px 0; }
+.stage-picker { display: flex; gap: 6px; flex-wrap: wrap; }
 .stage-picker button {
   min-height: 36px;
   border-radius: 999px;
@@ -91,7 +102,7 @@ input, select { background: #0f241d; color: inherit; border: 1px solid var(--lin
 .felt-table {
   position: relative;
   flex: 1;
-  min-height: 340px;
+  min-height: 430px;
   margin: 8px 12px 0;
 }
 .felt-table::before {
@@ -117,9 +128,38 @@ input, select { background: #0f241d; color: inherit; border: 1px solid var(--lin
   justify-items: center;
   gap: 6px;
 }
-.opponent.left { left: 2%; top: 42%; }
-.opponent.right { right: 2%; top: 42%; }
-.opponent.across { left: 50%; top: 8px; transform: translateX(-50%); width: 42%; }
+.opponent.left { left: 1%; top: 24%; }
+.opponent.right { right: 1%; top: 24%; }
+.opponent.across { left: 50%; top: 0; transform: translateX(-50%); width: 42%; }
+.fighter {
+  height: 108px;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 0 #0003);
+}
+.fighter-art {
+  display: block;
+  height: 100%;
+  width: auto;
+  margin: 0 auto;
+  animation: idle 1.8s ease-in-out infinite;
+}
+.opponent.acting .fighter-art, .self-fighter.acting .fighter-art {
+  animation: idle 0.7s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px #ffd865aa);
+}
+.opponent.lunging .fighter-art, .self-fighter.lunging .fighter-art {
+  animation: lunge 0.7s ease;
+}
+.opponent.hit .fighter-art, .self-fighter.hit .fighter-art {
+  animation: hit 0.55s ease;
+}
+.self-fighter {
+  position: absolute;
+  left: 6%;
+  bottom: 2px;
+  height: 140px;
+  z-index: 1;
+}
 .back-fan { position: relative; height: 42px; width: 72px; }
 .card-back {
   position: absolute;
@@ -138,23 +178,22 @@ input, select { background: #0f241d; color: inherit; border: 1px solid var(--lin
   background: #163e73;
   border: 1px solid #d7ecff;
   border-radius: 999px;
-  padding: 4px 12px 4px 4px;
+  padding: 6px 12px;
+  z-index: 4;
 }
 .opponent.acting .nameplate, .your-turn .self {
   border-color: #ffda87;
   box-shadow: 0 0 0 2px #f4be58, 0 0 18px #ffd86566;
 }
-.portrait {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #fff8ea;
-  flex: none;
-  animation: bob 1.4s ease-in-out infinite;
+@keyframes idle {
+  50% { transform: translateY(-6px); }
 }
-@keyframes bob {
-  50% { transform: translateY(-3px); }
+@keyframes lunge {
+  40% { transform: translateY(-10px) scale(1.08); }
+}
+@keyframes hit {
+  30% { transform: translateX(8px) rotate(6deg); filter: brightness(1.4); }
+  60% { transform: translateX(-6px) rotate(-4deg); }
 }
 .nameplate strong, .self strong { display: block; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nameplate div span, .self span { display: block; color: #f3dca5; font-size: 0.8rem; }
@@ -173,19 +212,21 @@ input, select { background: #0f241d; color: inherit; border: 1px solid var(--lin
   animation: pop 0.35s ease;
   z-index: 2;
 }
-.self-bubble { left: auto; right: -8px; top: -18px; transform: none; animation: none; }
+.self-bubble { left: auto; right: 0; top: calc(100% + 4px); transform: none; animation: none; }
 .pass-bubble { background: #fff1cb; color: #362712; }
 .chat-bubble { background: #d7f0e4; color: #143028; }
 .table-center {
   position: absolute;
   left: 50%;
-  top: 48%;
+  top: 62%;
   transform: translate(-50%, -50%);
-  width: min(46%, 360px);
+  width: min(42%, 340px);
   text-align: center;
+  z-index: 3;
 }
 .field-play { animation: deal-in 0.38s ease; }
-.field-play p, .empty-field { margin: 0 0 6px; }
+.field-play p, .empty-field { margin: 6px 0 0; }
+.opponent.across .nameplate { z-index: 5; }
 .played { justify-content: center; }
 .effect-banner {
   margin: 0 0 8px;
@@ -202,6 +243,7 @@ input, select { background: #0f241d; color: inherit; border: 1px solid var(--lin
   position: absolute;
   left: 50%;
   bottom: 0;
+  z-index: 4;
   transform: translateX(-50%);
   margin: 0;
   display: flex;
@@ -220,11 +262,17 @@ input, select { background: #0f241d; color: inherit; border: 1px solid var(--lin
   border-radius: 999px;
   padding: 0 16px;
 }
+.match .actions button:disabled {
+  opacity: 1;
+  background: #102844;
+  color: #f4f7fb;
+  border-color: #d7ecff;
+}
 .your-turn .turn-status { background: #ffd84a; color: #2a210c; border-color: #fff1a8; }
 .effect-show {
   position: absolute;
-  inset: 28% 18% auto;
-  z-index: 4;
+  inset: 18% 18% auto;
+  z-index: 5;
   display: grid;
   justify-items: center;
   gap: 6px;
@@ -238,7 +286,7 @@ input, select { background: #0f241d; color: inherit; border: 1px solid var(--lin
   color: #3a2a08;
   font-size: 1.15rem;
 }
-.effect-actor svg { width: min(220px, 46vw); height: auto; filter: drop-shadow(0 8px 0 #0003); }
+.effect-actor svg, .effect-actor img { width: min(180px, 38vw); height: auto; filter: drop-shadow(0 8px 0 #0003); }
 .effect-show.lizard .effect-actor { animation: dash 1.8s ease; }
 .effect-show.spark .effect-actor { animation: shock 1.4s ease; }
 .effect-show { animation: rise 0.35s ease; }
@@ -261,23 +309,6 @@ button.nameplate {
   background: #fff4c2;
   color: #3a2a08;
   font-size: 0.78rem;
-}
-.attack-flight {
-  position: absolute;
-  z-index: 5;
-  width: 54px;
-  pointer-events: none;
-  animation: fly-attack 0.9s ease forwards;
-}
-.attack-flight .portrait { width: 54px; height: 54px; }
-.attack-flight.to-0 { left: 12%; bottom: 8%; }
-.attack-flight.to-1 { left: 8%; top: 46%; }
-.attack-flight.to-2 { left: 46%; top: 10%; }
-.attack-flight.to-3 { right: 8%; top: 46%; }
-@keyframes fly-attack {
-  from { transform: translate(40%, 80%) scale(0.6); opacity: 0; }
-  40% { opacity: 1; transform: translate(0, 0) scale(1.15); }
-  to { transform: translate(0, -8%) scale(1); opacity: 0; }
 }
 .effect-burst {
   width: 84px;
@@ -305,6 +336,7 @@ button.nameplate {
   padding: 3px 9px;
   font-size: 0.78rem;
   color: #ffdf9c;
+  background: #102844cc;
 }
 .rule-chips .hot { background: #f4c15f; color: #2a210c; font-weight: 800; }
 .hand-panel .hand { justify-content: center; padding: 16px 0 8px; }
@@ -331,23 +363,26 @@ button.nameplate {
   to { opacity: 1; transform: none; }
 }
 @media (max-width: 720px) {
-  .felt-table { min-height: 320px; }
+  .site-header { padding: 8px 12px; }
+  .header-actions { gap: 8px; }
+  .felt-table { min-height: 340px; }
   .opponent { width: 30%; }
-  .opponent.left, .opponent.right { top: 48%; }
-  .opponent.across { width: 46%; }
-  .table-center { width: 42%; top: 54%; }
-  .opponent.across { top: 2px; }
+  .opponent.left, .opponent.right { top: 26%; }
+  .opponent.across { width: 46%; top: 0; }
+  .table-center { width: 42%; top: 64%; }
   .field-play p { display: none; }
-  .back-fan { height: 34px; width: 58px; }
-  .card-back { width: 22px; height: 32px; }
-  .nameplate { padding-right: 8px; }
-  .portrait { width: 42px; height: 42px; }
-  .hand-panel .hand { flex-wrap: wrap; justify-content: center; overflow: visible; }
-  .empty-field { position: relative; z-index: 3; padding: 4px 8px; border-radius: 12px; background: #1d5aa3cc; }
-  .opponent.left, .opponent.right { top: 58%; }
-  .turn-status { font-size: 0.85rem; padding: 6px 12px; }
+  .back-fan { height: 28px; width: 52px; }
+  .card-back { width: 20px; height: 28px; }
+  .nameplate { padding: 4px 8px; }
+  .fighter { height: 72px; }
+  .self-fighter { left: 2%; height: 84px; bottom: 2px; transform: none; }
+  .hand-panel { padding: 6px 10px 10px; }
+  .hand-panel .hand { flex-wrap: wrap; justify-content: center; overflow: visible; padding: 8px 0 4px; }
+  .empty-field { position: relative; z-index: 3; margin: 0 auto; max-width: 8.5em; padding: 2px 6px; border-radius: 10px; background: #1d5aa3ee; font-size: 0.75rem; }
+  .turn-status { left: 50%; font-size: 0.78rem; padding: 6px 10px; }
   .effect-banner { font-size: 1.05rem; }
+  .match-tools { margin-top: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pass-bubble, .chat-bubble, .effect-banner, .field-play, .effect-show, .effect-show.lizard .effect-actor, .effect-show.spark .effect-actor, .effect-burst, .portrait { animation: none; }
+  .pass-bubble, .chat-bubble, .effect-banner, .field-play, .effect-show, .effect-show.lizard .effect-actor, .effect-show.spark .effect-actor, .effect-burst, .fighter-art, .opponent.lunging .fighter-art, .self-fighter.lunging .fighter-art, .opponent.hit .fighter-art, .self-fighter.hit .fighter-art { animation: none; }
 }

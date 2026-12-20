@@ -9,5 +9,6 @@ test('keeps the lobby and table usable on a phone width', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.getByTestId('start-match').click();
   await expect(page.getByLabel('手札')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.fighter')).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });

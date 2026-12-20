@@ -38,6 +38,10 @@ test('starts a cpu match, plays or passes, and can reach results', async ({ page
   test.setTimeout(120_000);
   await startSolo(page);
   await expect(page.getByLabel('手札')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.portrait')).toHaveCount(0);
+  await expect(page.locator('.fighter')).toHaveCount(4);
+  await expect(page.getByRole('group', { name: '効果音の種類' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '野鳥' })).toBeVisible();
   for (let step = 0; step < 250; step++) {
     if (await page.getByRole('heading', { name: '対戦結果' }).isVisible().catch(() => false)) break;
     await act(page);

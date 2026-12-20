@@ -74,7 +74,18 @@ export function App() {
           {status === 'reconnecting' && <p className="banner">再接続しています。復帰後に最新の状態を表示します。</p>}
           {view.phase === 'lobby' && <LobbyScreen view={view} send={send} stage={stage} onStage={chooseStage} />}
           {view.phase === 'exchange' && <ExchangeScreen view={view} send={send} />}
-          {view.phase === 'playing' && <TableScreen view={view} send={send} error={error} sound={sound} stage={stage} onStage={chooseStage} />}
+          {view.phase === 'playing' && (
+            <TableScreen
+              view={view}
+              send={send}
+              error={error}
+              sound={sound}
+              stage={stage}
+              onStage={chooseStage}
+              palette={sound.palette}
+              onPalette={sound.setPalette}
+            />
+          )}
           {view.phase === 'results' && <ResultsScreen view={view} send={send} />}
         </>
       )}
