@@ -9,6 +9,7 @@ import { GuideScreen } from './screens/GuideScreen.js';
 import { LobbyScreen } from './screens/LobbyScreen.js';
 import { ResultsScreen } from './screens/ResultsScreen.js';
 import { TableScreen } from './screens/TableScreen.js';
+import { readStage, saveStage, type StageId } from './stage.js';
 
 export function App() {
   const [route, setRoute] = useState<Route>(() => readRoute());
@@ -21,6 +22,11 @@ export function App() {
   const code = route.kind === 'room' ? route.code : null;
   const { view, status, error, send } = useRoom(code);
   const sound = useSound();
+  const [stage, setStage] = useState<StageId>(() => readStage());
+  function chooseStage(next: StageId) {
+    saveStage(next);
+    setStage(next);
+  }
 
   return (
     <div className="app">
@@ -59,9 +65,9 @@ export function App() {
       {route.kind === 'room' && view && status !== 'replaced' && (
         <>
           {status === 'reconnecting' && <p className="banner">再接続しています。復帰後に最新の状態を表示します。</p>}
-          {view.phase === 'lobby' && <LobbyScreen view={view} send={send} />}
+          {view.phase === 'lobby' && <LobbyScreen view={view} send={send} stage={stage} onStage={chooseStage} />}
           {view.phase === 'exchange' && <ExchangeScreen view={view} send={send} />}
-          {view.phase === 'playing' && <TableScreen view={view} send={send} error={error} sound={sound} />}
+          {view.phase === 'playing' && <TableScreen view={view} send={send} error={error} sound={sound} stage={stage} onStage={chooseStage} />}
           {view.phase === 'results' && <ResultsScreen view={view} send={send} />}
         </>
       )}

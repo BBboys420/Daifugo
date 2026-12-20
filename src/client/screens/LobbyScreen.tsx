@@ -2,8 +2,20 @@ import { useState } from 'react';
 import type { Difficulty } from '../../cpu/strategy.js';
 import type { RoomView, RoomAction } from '../../protocol/protocol.js';
 import { RulesPanel } from '../components/RulesPanel.js';
+import { StagePicker } from '../components/StagePicker.js';
+import type { StageId } from '../stage.js';
 
-export function LobbyScreen({ view, send }: { view: RoomView; send: (action: RoomAction) => Promise<void> }) {
+export function LobbyScreen({
+  view,
+  send,
+  stage,
+  onStage,
+}: {
+  view: RoomView;
+  send: (action: RoomAction) => Promise<void>;
+  stage: StageId;
+  onStage: (stage: StageId) => void;
+}) {
   const host = view.you === view.host;
   const invite = `${location.origin}/room/${view.code}`;
   const [difficulty, setDifficulty] = useState<Difficulty>('normal');
@@ -19,6 +31,8 @@ export function LobbyScreen({ view, send }: { view: RoomView; send: (action: Roo
     <main className="lobby">
       <section className="panel">
         <h1>ロビー</h1>
+        <p>ステージ</p>
+        <StagePicker stage={stage} onChange={onStage} />
         <p>
           部屋コード <code>{view.code}</code>
         </p>

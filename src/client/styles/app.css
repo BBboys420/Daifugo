@@ -71,11 +71,23 @@ input, select { background: #0f241d; color: inherit; border: 1px solid var(--lin
   min-height: calc(100svh - 68px);
   display: flex;
   flex-direction: column;
-  background:
-    radial-gradient(circle at 18% 12%, #ffe27a 0 8%, transparent 9%),
-    radial-gradient(circle at 82% 18%, #ff8f6b 0 7%, transparent 8%),
-    linear-gradient(180deg, #4ea3e0, #2f78c4 46%, #1d5aa3);
+  background-color: #1d4f8c;
+  background-size: cover;
+  background-position: center;
 }
+.match.stage-forest { background-image: linear-gradient(#12351fcc, #12351f88), url('/stages/forest.jpg'); }
+.match.stage-mountain { background-image: linear-gradient(#1d4f8c66, #1d4f8c44), url('/stages/mountain.jpg'); }
+.match.stage-lake { background-image: linear-gradient(#1d4f8c55, #1d4f8c33), url('/stages/lake.jpg'); }
+.stage-picker { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 12px 0; }
+.stage-picker button {
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid #ffe08a;
+  background: #163e73;
+  color: #fff8ea;
+  padding: 0 12px;
+}
+.stage-picker button[aria-pressed="true"] { background: #ffd84a; color: #2a210c; }
 .felt-table {
   position: relative;
   flex: 1;
@@ -133,15 +145,16 @@ input, select { background: #0f241d; color: inherit; border: 1px solid var(--lin
   box-shadow: 0 0 0 2px #f4be58, 0 0 18px #ffd86566;
 }
 .portrait {
-  width: 36px;
-  height: 36px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: #1b1608;
-  font-weight: 700;
+  object-fit: cover;
+  background: #fff8ea;
   flex: none;
-  line-height: 1;
+  animation: bob 1.4s ease-in-out infinite;
+}
+@keyframes bob {
+  50% { transform: translateY(-3px); }
 }
 .nameplate strong, .self strong { display: block; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nameplate div span, .self span { display: block; color: #f3dca5; font-size: 0.8rem; }
@@ -328,7 +341,7 @@ button.nameplate {
   .back-fan { height: 34px; width: 58px; }
   .card-back { width: 22px; height: 32px; }
   .nameplate { padding-right: 8px; }
-  .portrait { width: 30px; height: 30px; }
+  .portrait { width: 42px; height: 42px; }
   .hand-panel .hand { flex-wrap: wrap; justify-content: center; overflow: visible; }
   .empty-field { position: relative; z-index: 3; padding: 4px 8px; border-radius: 12px; background: #1d5aa3cc; }
   .opponent.left, .opponent.right { top: 58%; }
@@ -336,5 +349,5 @@ button.nameplate {
   .effect-banner { font-size: 1.05rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pass-bubble, .chat-bubble, .effect-banner, .field-play, .effect-show, .effect-show.lizard .effect-actor, .effect-show.spark .effect-actor, .effect-burst { animation: none; }
+  .pass-bubble, .chat-bubble, .effect-banner, .field-play, .effect-show, .effect-show.lizard .effect-actor, .effect-show.spark .effect-actor, .effect-burst, .portrait { animation: none; }
 }

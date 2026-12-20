@@ -7,6 +7,8 @@ import { stamps, type RoomAction, type RoomView, type SeatView, type Stamp } fro
 import { PlayingCard } from '../components/PlayingCard.js';
 import { EffectShow } from '../components/EffectShow.js';
 import { SeatPortrait } from '../components/SeatPortrait.js';
+import { StagePicker } from '../components/StagePicker.js';
+import type { StageId } from '../stage.js';
 import type { Seat as SeatId } from '../../domain/cards.js';
 
 const stampLabel: Record<Stamp, string> = {
@@ -45,11 +47,15 @@ export function TableScreen({
   send,
   error,
   sound,
+  stage,
+  onStage,
 }: {
   view: RoomView;
   send: (action: RoomAction) => Promise<void>;
   error: string;
   sound: { playSeat: (seat: SeatId) => void; playEffect: (notice: string) => void };
+  stage: StageId;
+  onStage: (stage: StageId) => void;
 }) {
   const [selected, setSelected] = useState<Card[]>([]);
   const [aimed, setAimed] = useState<Seat | null>(null);
@@ -161,7 +167,8 @@ export function TableScreen({
   }, [heard, sound, view.field?.seat, view.notices, view.plays, view.version]);
 
   return (
-    <main className={yourTurn ? 'match your-turn' : 'match'}>
+    <main className={`${yourTurn ? 'match your-turn' : 'match'} stage-${stage}`}>
+      <StagePicker stage={stage} onChange={onStage} />
       <section className="felt-table" aria-label="対戦の場">
         <div className="match-heading">
           <strong>セット {view.setNumber}</strong>
