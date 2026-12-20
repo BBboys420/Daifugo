@@ -15,7 +15,7 @@ export function ExchangeScreen({ view, send }: { view: RoomView; send: (action: 
             {choice.lower ? '強いカードから' : '好きなカードを'}
             {choice.count}枚選んでください。
           </p>
-          <div className="hand">
+          <div className="hand" aria-label="手札">
             {view.hand.map((card) => (
               <PlayingCard
                 key={card}
@@ -23,6 +23,7 @@ export function ExchangeScreen({ view, send }: { view: RoomView; send: (action: 
                 selected={selected.includes(card)}
                 playable={choice.cards.includes(card)}
                 dimmed={!choice.cards.includes(card)}
+                disabled={!choice.cards.includes(card)}
                 onClick={() =>
                   setSelected((current) =>
                     current.includes(card) ? current.filter((item) => item !== card) : current.length < choice.count ? [...current, card] : current,

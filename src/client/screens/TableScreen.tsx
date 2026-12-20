@@ -2,31 +2,78 @@ import { useEffect, useMemo, useState } from 'react';
 import { effectiveReverse } from '../../domain/moves.js';
 import { explainSelection, unplayableText } from '../../domain/explain.js';
 import { interpretSelection } from '../../domain/moves.js';
-import type { Card } from '../../domain/cards.js';
-import { stamps, type RoomAction, type RoomView, type Stamp } from '../../protocol/protocol.js';
+import type { Card, Seat } from '../../domain/cards.js';
+import { stamps, type RoomAction, type RoomView, type SeatView, type Stamp } from '../../protocol/protocol.js';
 import { PlayingCard } from '../components/PlayingCard.js';
+import { EffectShow } from '../components/EffectShow.js';
+import { SeatPortrait } from '../components/SeatPortrait.js';
+import type { Seat as SeatId } from '../../domain/cards.js';
 
 const stampLabel: Record<Stamp, string> = { nice: 'ナイス', wow: 'おお', think: 'うーん', gg: 'GG' };
+const statusLabel: Record<SeatView['status'], string> = {
+  active: '',
+  passed: 'パス',
+  valid: '上がり',
+  foul: '反則上がり',
+  downfall: '都落ち',
+};
+
+function useNow(active: boolean) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [active]);
+  return now;
+}
+
+function seatName(view: RoomView, seat: Seat) {
+  return view.seats.find((item) => item.seat === seat)?.name ?? '';
+}
 
 export function TableScreen({
   view,
   send,
   error,
+  sound,
 }: {
   view: RoomView;
   send: (action: RoomAction) => Promise<void>;
   error: string;
+  sound: { playSeat: (seat: SeatId) => void; playEffect: (notice: string) => void };
 }) {
   const [selected, setSelected] = useState<Card[]>([]);
-  const [bombRank, setBombRank] = useState<number | null>(null);
   const choice = view.choice;
-  const playableIds = useMemo(() => {
-    if (choice?.type !== 'turn') return new Set<Card>();
-    return new Set(choice.moves.flatMap((move) => move.cards));
-  }, [choice]);
+  const now = useNow(!!view.turnDeadline || view.reactions.length > 0);
+  const yourTurn = view.turn === view.you;
+
+  const selectable = useMemo(() => {
+    const allowed = new Set<Card>();
+    if (choice?.type === 'turn') {
+      for (const card of view.hand) {
+        if (selected.includes(card)) {
+          allowed.add(card);
+          continue;
+        }
+        const next = [...selected, card];
+        if (choice.moves.some((move) => next.every((item) => move.cards.includes(item)))) allowed.add(card);
+      }
+    } else if (choice && 'cards' in choice) {
+      for (const card of choice.cards) allowed.add(card);
+    }
+    return allowed;
+  }, [choice, selected, view.hand]);
+
+  const selectedMove = useMemo(() => {
+    if (choice?.type !== 'turn' || !selected.length) return null;
+    return (
+      choice.moves.find((move) => [...move.cards].sort().join() === [...selected].sort().join()) ?? null
+    );
+  }, [choice, selected]);
 
   const reason = useMemo(() => {
-    if (choice?.type !== 'turn' || !selected.length) return '';
+    if (choice?.type !== 'turn' || !selected.length || selectedMove) return '';
     const move = interpretSelection(view.hand, selected, view.settings.rules, {
       top: view.topMove,
       suitLock: view.suitLock,
@@ -41,176 +88,253 @@ export function TableScreen({
       reversed: effectiveReverse(view.revolution, view.back),
     });
     return explained.ok ? 'この組み合わせは今は出せません。' : unplayableText[explained.reason];
-  }, [choice, selected, view]);
+  }, [choice, selected, selectedMove, view]);
 
   useEffect(() => {
     setSelected([]);
-    setBombRank(null);
   }, [view.revision, view.pending, view.turn]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (event.key === 'p' && choice?.type === 'turn' && choice.canPass) void send({ type: 'pass' });
-      if (event.key === 'Enter' && choice?.type === 'turn') {
-        const move = interpretSelection(view.hand, selected, view.settings.rules, {
-          top: view.topMove,
-          suitLock: view.suitLock,
-          numberLock: view.numberLock,
-          reversed: effectiveReverse(view.revolution, view.back),
-        });
-        if (move) void send({ type: 'play', move: move.id });
-      }
+      if (event.key === 'Enter' && selectedMove) void send({ type: 'play', move: selectedMove.id });
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [choice, selected, send, view]);
+  }, [choice, selectedMove, send]);
 
   function toggle(card: Card) {
+    if (!selectable.has(card) && !selected.includes(card)) return;
     setSelected((current) => (current.includes(card) ? current.filter((item) => item !== card) : [...current, card]));
   }
 
   function playSelected() {
-    if (choice?.type === 'turn') {
-      const move = choice.moves.find((candidate) => [...candidate.cards].sort().join() === [...selected].sort().join());
-      if (move) void send({ type: 'play', move: move.id });
+    if (selectedMove) {
+      void send({ type: 'play', move: selectedMove.id });
       return;
     }
-    if (choice && choice.type !== 'bomb') {
-      void send({ type: 'cards', cards: selected });
-    }
+    if (choice && choice.type !== 'turn' && choice.type !== 'bomb') void send({ type: 'cards', cards: selected });
   }
 
   const you = view.seats.find((seat) => seat.seat === view.you);
+  const current = view.seats.find((seat) => seat.seat === view.turn);
+  const around = [1, 2, 3].map((offset) => view.seats.find((seat) => seat.seat === ((view.you + offset) % 4)));
+  const positions = ['left', 'across', 'right'] as const;
+  const seconds = view.turnDeadline ? Math.max(0, Math.ceil((view.turnDeadline - now) / 1000)) : null;
+  const notice = view.notices.at(-1) ?? '';
+  const rules = [
+    view.revolution ? '革命中・強さが逆' : '通常の強さ',
+    view.back ? '11バック' : '',
+    view.suitLock ? 'マーク縛り' : '',
+    view.numberLock ? '数字縛り' : '',
+    view.direction === 1 ? '時計回り' : '反時計回り',
+  ].filter(Boolean);
+  const headline = choice?.type === 'turn'
+    ? 'あなたの番です'
+    : choice?.type === 'seven'
+      ? '7渡し：渡すカードを選んでください'
+      : choice?.type === 'ten'
+        ? '10捨て：捨てるカードを選んでください'
+        : choice?.type === 'four'
+          ? '4止め：4を出すか見送ってください'
+          : choice?.type === 'bomb'
+            ? '12ボンバー：数字を指定してください'
+            : `${current?.name ?? '相手'} の番です`;
+  const freshReactions = view.reactions.filter((reaction) => now - reaction.at < 4000);
+  const heard = useMemo(() => ({ version: 0 }), []);
+  useEffect(() => {
+    if (heard.version === view.version) return;
+    heard.version = view.version;
+    const last = view.plays.at(-1);
+    if (last && view.field?.seat === last.seat) sound.playSeat(last.seat);
+    const latest = view.notices.at(-1);
+    if (latest) sound.playEffect(latest);
+  }, [heard, sound, view.field?.seat, view.notices, view.plays, view.version]);
 
   return (
-    <main className="table">
-      <section className="status-bar" aria-live="polite">
-        <span>{view.revolution ? '革命' : '通常'}</span>
-        {view.back && <span>11バック</span>}
-        {view.suitLock && <span>スート縛り</span>}
-        {view.numberLock && <span>数字縛り</span>}
-        <span>{view.direction === 1 ? '時計回り' : '反時計回り'}</span>
-        {view.turnDeadline && <span>残り {Math.max(0, Math.ceil((view.turnDeadline - Date.now()) / 1000))} 秒</span>}
-      </section>
-      <section className="opponents">
-        {view.seats
-          .filter((seat) => seat.seat !== view.you)
-          .map((seat) => (
-            <article key={seat.seat} className={view.turn === seat.seat ? 'seat active' : 'seat'}>
-              <strong>{seat.name}</strong>
-              <span>{seat.count}枚</span>
-              <span>{seat.status === 'passed' ? 'パス' : seat.status !== 'active' ? seat.status : seat.lastAction}</span>
-              {!seat.connected && <span>切断中</span>}
+    <main className={yourTurn ? 'match your-turn' : 'match'}>
+      <section className="felt-table" aria-label="対戦の場">
+        <div className="match-heading">
+          <strong>セット {view.setNumber}</strong>
+          <span>第 {view.gameNumber} ゲーム</span>
+        </div>
+        {around.map((seat, index) =>
+          seat ? (
+            <article
+              key={seat.seat}
+              className={`opponent ${positions[index]}${view.turn === seat.seat ? ' acting' : ''}`}
+              data-seat={seat.seat}
+            >
+              <div className="back-fan" aria-hidden="true">
+                {Array.from({ length: Math.min(seat.count, 8) }, (_, cardIndex) => (
+                  <span key={cardIndex} className="card-back" style={{ transform: `translateX(${(cardIndex - 3) * 7}px) rotate(${(cardIndex - 3) * 4}deg)` }} />
+                ))}
+              </div>
+              <div className="nameplate">
+                <SeatPortrait seat={seat.seat} />
+                <div>
+                  <strong>{seat.name}</strong>
+                  <span>{seat.count}枚</span>
+                </div>
+                {seat.status === 'passed' && <em className="pass-bubble">パス</em>}
+                {statusLabel[seat.status] && seat.status !== 'passed' && <small>{statusLabel[seat.status]}</small>}
+                {!seat.connected && <small>切断中</small>}
+                {freshReactions
+                  .filter((reaction) => reaction.seat === seat.seat)
+                  .slice(-1)
+                  .map((reaction) => (
+                    <em key={reaction.at} className="chat-bubble">
+                      {stampLabel[reaction.stamp]}
+                    </em>
+                  ))}
+              </div>
             </article>
-          ))}
-      </section>
-      <section className="field" aria-label="場">
-        {view.field ? (
-          <>
-            <p>
-              {view.seats.find((seat) => seat.seat === view.field?.seat)?.name} の {view.field.label}
+          ) : null,
+        )}
+        <EffectShow notice={notice} stamp={view.version} />
+        <div className="table-center" aria-live="polite">
+          {notice && (
+            <p key={`${notice}-${view.version}`} className="effect-banner">
+              {notice}
             </p>
-            <div className="played">
-              {view.field.cards.map((card) => (
-                <PlayingCard key={card} card={card} />
+          )}
+          {view.field ? (
+            <div key={view.field.cards.join()} className="field-play">
+              <p>
+                {seatName(view, view.field.seat)} が出しました
+              </p>
+              <div className="played">
+                {view.field.cards.map((card) => (
+                  <PlayingCard key={card} card={card} />
+                ))}
+              </div>
+              <strong>{view.field.label}</strong>
+            </div>
+          ) : (
+            <p className="empty-field">場は流れています。好きな札を出せます。</p>
+          )}
+        </div>
+        <p className="turn-status" data-testid="turn-status">
+          {headline}
+          {seconds !== null && <span>残り {seconds} 秒</span>}
+        </p>
+      </section>
+
+      <section className="hand-panel">
+        <div className="hand-heading">
+          <div className="self">
+            <SeatPortrait seat={view.you} />
+            <strong>{you?.name}</strong>
+            <span>あなた · {view.hand.length}枚</span>
+            {you?.status === 'passed' && <em className="pass-bubble self-bubble">パス</em>}
+          </div>
+          <div className="rule-chips">
+            {rules.map((rule) => (
+              <span key={rule} className={rule.startsWith('革命') ? 'hot' : ''}>
+                {rule}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {choice?.type === 'bomb' && (
+          <section className="choice">
+            <p>捨てさせる数字を選んでください。</p>
+            <div className="row">
+              {choice.ranks.map((rank) => (
+                <button key={rank} type="button" onClick={() => void send({ type: 'bomb', rank })}>
+                  {rank}
+                </button>
               ))}
             </div>
-          </>
-        ) : (
-          <p>場は空です。好きな組み合わせを出せます。</p>
+          </section>
         )}
-        {view.notices.map((notice) => (
-          <p key={notice} className="notice">
-            {notice}
+        {choice?.type === 'four' && (
+          <section className="choice">
+            <button type="button" onClick={() => void send({ type: 'skipFour' })}>
+              4止めを見送る
+            </button>
+          </section>
+        )}
+
+        <ul hidden data-testid="legal-moves">
+          {choice?.type === 'turn' &&
+            choice.moves.map((move) => (
+              <li key={move.id} data-move={move.id} data-cards={move.cards.join(',')} />
+            ))}
+        </ul>
+
+        <section className="hand" aria-label="手札">
+          {view.hand.map((card) => {
+            const canPick = selectable.has(card);
+            return (
+              <PlayingCard
+                key={card}
+                card={card}
+                selected={selected.includes(card)}
+                playable={canPick}
+                dimmed={!canPick}
+                disabled={!canPick}
+                onClick={() => toggle(card)}
+              />
+            );
+          })}
+        </section>
+
+        <section className="actions">
+          <p className="selection-message" role="status">
+            {reason ||
+              (choice?.type === 'turn' && !choice.moves.length
+                ? '出せる札がありません。パスしてください。'
+                : selected.length
+                  ? `${selected.length}枚選択`
+                  : yourTurn
+                    ? '明るい札だけ選べます'
+                    : '相手の番です')}
           </p>
-        ))}
-      </section>
-      <section className="history">
-        <h2>プレイ履歴</h2>
-        <ol>
-          {view.plays.slice(-8).map((play, index) => (
-            <li key={`${play.pile}-${index}`}>
-              {view.seats.find((seat) => seat.seat === play.seat)?.name}: {play.label}
-            </li>
-          ))}
-        </ol>
-      </section>
-      {choice?.type === 'bomb' ? (
-        <section className="choice">
-          <p>12ボンバー。数字を選んでください。</p>
-          <div className="row">
-            {choice.ranks.map((rank) => (
-              <button key={rank} type="button" aria-pressed={bombRank === rank} onClick={() => setBombRank(rank)}>
-                {rank}
+          <button
+            className="primary"
+            type="button"
+            data-testid="play-cards"
+            disabled={choice?.type === 'turn' ? !selectedMove : !choice || choice.type === 'bomb' || !selected.length}
+            onClick={playSelected}
+          >
+            {choice?.type === 'seven' ? '渡す' : choice?.type === 'ten' ? '捨てる' : choice?.type === 'four' ? '4を出す' : '出す'}
+          </button>
+          <button
+            type="button"
+            data-testid="pass-turn"
+            disabled={choice?.type !== 'turn' || !choice.canPass}
+            onClick={() => void send({ type: 'pass' })}
+          >
+            パスする
+          </button>
+        </section>
+        {(reason || error) && (
+          <p className="error" role="alert">
+            {reason || error}
+          </p>
+        )}
+
+        <section className="chat" aria-label="リアクション">
+          <p>リアクション</p>
+          <div className="stamps">
+            {stamps.map((stamp) => (
+              <button key={stamp} type="button" onClick={() => void send({ type: 'react', stamp })}>
+                {stampLabel[stamp]}
               </button>
             ))}
           </div>
-          <button className="primary" type="button" disabled={bombRank === null} onClick={() => bombRank && void send({ type: 'bomb', rank: bombRank as 3 })}>
-            指定する
-          </button>
+          <ol className="chat-log">
+            {view.reactions.slice(-4).map((reaction) => (
+              <li key={`${reaction.at}-${reaction.seat}`}>
+                <strong>{seatName(view, reaction.seat)}</strong>
+                <span>{stampLabel[reaction.stamp]}</span>
+              </li>
+            ))}
+          </ol>
         </section>
-      ) : null}
-      {choice?.type === 'four' && (
-        <section className="choice">
-          <p>4止めできます。</p>
-          <button type="button" onClick={() => void send({ type: 'skipFour' })}>
-            見送る
-          </button>
-        </section>
-      )}
-      <ul hidden data-testid="legal-moves">
-        {choice?.type === 'turn' &&
-          choice.moves.map((move) => (
-            <li key={move.id} data-move={move.id} data-cards={move.cards.join(',')} />
-          ))}
-      </ul>
-      <section className="hand" aria-label="手札">
-        {view.hand.map((card) => (
-          <PlayingCard
-            key={card}
-            card={card}
-            selected={selected.includes(card)}
-            playable={playableIds.has(card) || choice?.type === 'seven' || choice?.type === 'ten' || choice?.type === 'four'}
-            dimmed={choice?.type === 'turn' && !playableIds.has(card)}
-            onClick={() => toggle(card)}
-          />
-        ))}
       </section>
-      <section className="actions">
-        <button
-          className="primary"
-          type="button"
-          data-testid="play-cards"
-          disabled={!choice || (choice.type === 'turn' && !selected.length)}
-          onClick={playSelected}
-        >
-          {choice?.type === 'seven' ? '渡す' : choice?.type === 'ten' ? '捨てる' : choice?.type === 'four' ? '4を出す' : '出す'}
-        </button>
-        <button type="button" data-testid="pass-turn" disabled={choice?.type !== 'turn' || !choice.canPass} onClick={() => void send({ type: 'pass' })}>
-          パス
-        </button>
-        <span>
-          {you?.name} / {view.hand.length}枚
-        </span>
-      </section>
-      {(reason || error) && (
-        <p className="error" role="alert">
-          {reason || error}
-        </p>
-      )}
-      <section className="stamps" aria-label="リアクション">
-        {stamps.map((stamp) => (
-          <button key={stamp} type="button" onClick={() => void send({ type: 'react', stamp })}>
-            {stampLabel[stamp]}
-          </button>
-        ))}
-        {view.reactions.slice(-3).map((reaction) => (
-          <span key={`${reaction.at}-${reaction.seat}`}>
-            {view.seats.find((seat) => seat.seat === reaction.seat)?.name}: {stampLabel[reaction.stamp]}
-          </span>
-        ))}
-      </section>
-      <p className="hint">キーボード: カードを選んで Enter で出す、P でパス。</p>
     </main>
   );
 }

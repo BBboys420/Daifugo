@@ -20,7 +20,7 @@ export function App() {
 
   const code = route.kind === 'room' ? route.code : null;
   const { view, status, error, send } = useRoom(code);
-  const sound = useSound(!!view && view.turn === view.you);
+  const sound = useSound();
 
   return (
     <div className="app">
@@ -61,7 +61,7 @@ export function App() {
           {status === 'reconnecting' && <p className="banner">再接続しています。復帰後に最新の状態を表示します。</p>}
           {view.phase === 'lobby' && <LobbyScreen view={view} send={send} />}
           {view.phase === 'exchange' && <ExchangeScreen view={view} send={send} />}
-          {view.phase === 'playing' && <TableScreen view={view} send={send} error={error} />}
+          {view.phase === 'playing' && <TableScreen view={view} send={send} error={error} sound={sound} />}
           {view.phase === 'results' && <ResultsScreen view={view} send={send} />}
         </>
       )}
