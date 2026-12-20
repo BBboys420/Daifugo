@@ -113,12 +113,19 @@ export async function handleHosted(request: Request): Promise<Response> {
     await sql('delete from rooms where updated_at < now() - make_interval(secs => $1)', [idleMs / 1000]);
     const count = await sql<{ n: string }>('select count(*)::text as n from rooms');
     if (Number(count[0]?.n ?? 0) >= 500) return json({ error: errorText.crowded, code: 'crowded' }, 503);
-    const existing = new Set((await sql<{ code: string }>('select code from rooms')).map((row) => row.code));
-    const code = newRoomCode((candidate) => existing.has(candidate));
     const host = makePlayer(parsed.data.name, Date.now() + graceMs);
-    const table = newTable(code, host, Date.now());
-    await save(sql, table);
-    return json({ code, protocol: PROTOCOL_VERSION }, 200, { 'Set-Cookie': cookieHeader(request, code, host.token!) });
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const code = newRoomCode(() => false);
+      const table = newTable(code, host, Date.now());
+      try {
+        await sql('insert into rooms (code, state, updated_at) values ($1, $2::jsonb, now())', [code, JSON.stringify(table)]);
+        return json({ code, protocol: PROTOCOL_VERSION }, 200, { 'Set-Cookie': cookieHeader(request, code, host.token!) });
+      } catch (error) {
+        const codeName = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+        if (codeName !== '23505' || attempt === 4) throw error;
+      }
+    }
+    return json({ error: errorText.crowded, code: 'crowded' }, 503);
   }
 
   const match = path.match(/^\/api\/rooms\/([^/]+)(?:\/(join|view|command))?$/);

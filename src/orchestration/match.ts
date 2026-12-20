@@ -68,6 +68,12 @@ export function winRate(stats: MatchStats, seat: Seat): number {
   return stats.wins[seat] / stats.games;
 }
 
+export function turnLimitMs(game: Game, seat: Seat, turnMs: number) {
+  const choice = choiceFor(game, seat);
+  if (choice?.type === 'turn' && choice.canPass && choice.moves.length === 0) return 3000;
+  return turnMs;
+}
+
 export function timeoutAction(game: Game, seat: Seat): GameAction | null {
   const choice = choiceFor(game, seat);
   if (!choice) return null;

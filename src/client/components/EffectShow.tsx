@@ -58,8 +58,8 @@ export function EffectShow({ notice, stamp }: { notice: string; stamp: number })
   return (
     <div className={`effect-show ${show.kind}`} role="status">
       <div className="effect-actor" aria-hidden="true">
-        {show.kind === 'lizard' && <img src="/creatures/leaf-front.png" alt="" />}
-        {show.kind === 'spark' && <img src="/creatures/glow-front.png" alt="" />}
+        {show.kind === 'lizard' && <img src="/creatures/leaf-front.webp" alt="" />}
+        {show.kind === 'spark' && <img src="/creatures/glow-front.webp" alt="" />}
         {show.kind !== 'lizard' && show.kind !== 'spark' && <span className="effect-burst" />}
       </div>
       <strong>{show.title}</strong>

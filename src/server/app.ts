@@ -9,7 +9,7 @@ import { deckOf, ranks, seats, type Seat } from '../domain/cards.js';
 import { applyGameAction } from '../domain/engine.js';
 import { ruleKeys, type RuleKey } from '../domain/rules.js';
 import type { Game, GameAction } from '../domain/types.js';
-import { actingSeat, emptyStats, nextGame, recordResults, startMatch, timeoutAction, type MatchStats } from '../orchestration/match.js';
+import { actingSeat, emptyStats, nextGame, recordResults, startMatch, timeoutAction, turnLimitMs, type MatchStats } from '../orchestration/match.js';
 import { errorText } from '../protocol/errors.js';
 import {
   PROTOCOL_VERSION,
@@ -355,7 +355,8 @@ export function createApp(http: HttpServer, options: AppOptions = {}) {
       room.turnDeadline = null;
       return;
     }
-    room.turnDeadline = Date.now() + turnMs;
+    const limit = turnLimitMs(game, actor, turnMs);
+    room.turnDeadline = Date.now() + limit;
     room.turnTimer = setTimeout(() => {
       room.turnTimer = null;
       if (room.game !== game) return;
@@ -364,7 +365,7 @@ export function createApp(http: HttpServer, options: AppOptions = {}) {
         log('info', 'turn.timeout', { room: room.code, seat: actor });
         publish(room);
       }
-    }, turnMs);
+    }, limit);
     room.turnTimer.unref();
   }
 

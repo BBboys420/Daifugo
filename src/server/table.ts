@@ -5,7 +5,7 @@ import { deckOf, ranks, seats, type Seat } from '../domain/cards.js';
 import { applyGameAction } from '../domain/engine.js';
 import { ruleKeys, type RuleKey } from '../domain/rules.js';
 import type { Game, GameAction } from '../domain/types.js';
-import { actingSeat, emptyStats, nextGame, recordResults, startMatch, timeoutAction, type MatchStats } from '../orchestration/match.js';
+import { actingSeat, emptyStats, nextGame, recordResults, startMatch, timeoutAction, turnLimitMs, type MatchStats } from '../orchestration/match.js';
 import { errorText } from '../protocol/errors.js';
 import { roomPattern, setLength, stamps, type Ack, type Command, type RoomAction, type Stamp } from '../protocol/protocol.js';
 import { viewFor } from '../protocol/view.js';
@@ -241,7 +241,7 @@ function scheduleClocks(table: Table, now: number, cpuMs: number, turnMs: number
   }
   const human = actingSeat(game);
   const player = human === null ? null : table.players[human];
-  table.turnDeadline = !player || player.cpu ? null : now + turnMs;
+  table.turnDeadline = !player || player.cpu || human === null ? null : now + turnLimitMs(game, human, turnMs);
 }
 
 export function tickTable(table: Table, now: number, cpuMs: number, turnMs: number): boolean {

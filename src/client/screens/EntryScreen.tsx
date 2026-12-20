@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { enterRoom } from '../api.js';
 import { PlayingCard } from '../components/PlayingCard.js';
+import { go } from '../route.js';
 
 export function EntryScreen({ code, message }: { code?: string; message?: string }) {
   const [error, setError] = useState(message ?? '');
@@ -16,7 +17,9 @@ export function EntryScreen({ code, message }: { code?: string; message?: string
     const name = String(new FormData(event.currentTarget).get('name') ?? '');
     try {
       const result = await enterRoom(name, code);
-      location.assign(`/room/${result.code}`);
+      const next = `/room/${result.code}`;
+      if (location.pathname === next) location.assign(next);
+      else go(next);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : '接続を確認してください。');
       inFlight.current = false;

@@ -92,6 +92,31 @@ export function useRoom(code: string | null) {
         setError('接続数の上限に達しました。');
       } else startPoll();
     });
+    void fetch(`/api/rooms/${code}/view`, { credentials: 'same-origin' })
+      .then(async (response) => {
+        if (stopped || pollRef.current || hasJoined) return;
+        if (response.status === 404) {
+          setView(undefined);
+          setStatus('missing');
+          return;
+        }
+        if (response.status === 401) {
+          setView(undefined);
+          setStatus('join');
+          return;
+        }
+        if (!response.ok) {
+          startPoll();
+          return;
+        }
+        const next = await readJson<RoomView>(response);
+        if (next.protocol !== 2) {
+          startPoll();
+          return;
+        }
+        applyView(next);
+      })
+      .catch(() => undefined);
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
       if (pollRef.current) {

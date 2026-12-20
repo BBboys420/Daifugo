@@ -9,7 +9,6 @@ import { GuideScreen } from './screens/GuideScreen.js';
 import { LobbyScreen } from './screens/LobbyScreen.js';
 import { ResultsScreen } from './screens/ResultsScreen.js';
 import { TableScreen } from './screens/TableScreen.js';
-import { readStage, saveStage, type StageId } from './stage.js';
 
 export function App() {
   const [route, setRoute] = useState<Route>(() => readRoute());
@@ -22,11 +21,6 @@ export function App() {
   const code = route.kind === 'room' ? route.code : null;
   const { view, status, error, send } = useRoom(code);
   const sound = useSound();
-  const [stage, setStage] = useState<StageId>(() => readStage());
-  function chooseStage(next: StageId) {
-    saveStage(next);
-    setStage(next);
-  }
 
   return (
     <div className="app">
@@ -42,7 +36,6 @@ export function App() {
           大富豪
         </a>
         <div className="header-actions">
-          {view && <span>{status === 'connected' ? '接続中' : status === 'reconnecting' ? '再接続中' : status}</span>}
           <button
             type="button"
             aria-pressed={sound.enabled}
@@ -72,20 +65,9 @@ export function App() {
       {route.kind === 'room' && view && status !== 'replaced' && (
         <>
           {status === 'reconnecting' && <p className="banner">再接続しています。復帰後に最新の状態を表示します。</p>}
-          {view.phase === 'lobby' && <LobbyScreen view={view} send={send} stage={stage} onStage={chooseStage} />}
+          {view.phase === 'lobby' && <LobbyScreen view={view} send={send} />}
           {view.phase === 'exchange' && <ExchangeScreen view={view} send={send} />}
-          {view.phase === 'playing' && (
-            <TableScreen
-              view={view}
-              send={send}
-              error={error}
-              sound={sound}
-              stage={stage}
-              onStage={chooseStage}
-              palette={sound.palette}
-              onPalette={sound.setPalette}
-            />
-          )}
+          {view.phase === 'playing' && <TableScreen view={view} send={send} error={error} sound={sound} />}
           {view.phase === 'results' && <ResultsScreen view={view} send={send} />}
         </>
       )}
