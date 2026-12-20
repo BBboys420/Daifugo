@@ -42,6 +42,8 @@ test('starts a cpu match, plays or passes, and can reach results', async ({ page
   await expect(page.locator('.fighter')).toHaveCount(0);
   await expect(page.getByTestId('turn-status')).toBeVisible();
   await expect(page.locator('.opponent.acting, .hand-panel.acting')).toHaveCount(1);
+  await expect(page.locator('.seat-name').first()).toBeVisible();
+  await expect(page.getByText('この人の番')).toHaveCount(0);
   await expect(page.locator('.felt-table').getByLabel('手札')).toHaveCount(0);
   await expect(page.locator('.hand-panel').getByLabel('手札')).toBeVisible();
   await expect(page.locator('.field-play strong')).toHaveCount(0);

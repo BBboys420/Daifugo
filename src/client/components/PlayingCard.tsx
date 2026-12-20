@@ -1,4 +1,32 @@
-import { cardLabel, cardRank, cardSuit, rankLabel, suitMarks, type Card } from '../../domain/cards.js';
+import { cardLabel, cardRank, cardSuit, isJoker, rankLabel, suitMarks, type Card } from '../../domain/cards.js';
+
+function CardFace({ card }: { card: Card }) {
+  if (isJoker(card)) {
+    return (
+      <>
+        <span className="card-corner top">JOKER</span>
+        <span className="card-pip">★</span>
+        <span className="card-corner bottom">JOKER</span>
+      </>
+    );
+  }
+  const suit = cardSuit(card)!;
+  const rank = rankLabel(cardRank(card));
+  const mark = suitMarks[suit];
+  return (
+    <>
+      <span className="card-corner top">
+        {rank}
+        <small>{mark}</small>
+      </span>
+      <span className="card-pip">{mark}</span>
+      <span className="card-corner bottom">
+        {rank}
+        <small>{mark}</small>
+      </span>
+    </>
+  );
+}
 
 export function PlayingCard({
   card,
@@ -17,14 +45,20 @@ export function PlayingCard({
 }) {
   const suit = cardSuit(card);
   const red = suit === 'H' || suit === 'D' || card === 'JK2';
-  const label = card === 'JK1' || card === 'JK2' ? 'Joker' : `${suitMarks[suit!]}${rankLabel(cardRank(card))}`;
-  const className = ['card', red ? 'red' : '', selected ? 'selected' : '', playable ? 'playable' : '', dimmed ? 'dimmed' : '']
+  const className = [
+    'card',
+    red ? 'red' : '',
+    isJoker(card) ? 'joker' : '',
+    selected ? 'selected' : '',
+    playable ? 'playable' : '',
+    dimmed ? 'dimmed' : '',
+  ]
     .filter(Boolean)
     .join(' ');
   if (!onClick) {
     return (
       <div className={className} role="img" aria-label={cardLabel(card)} data-card={card}>
-        <span>{label}</span>
+        <CardFace card={card} />
       </div>
     );
   }
@@ -38,7 +72,7 @@ export function PlayingCard({
       disabled={disabled}
       onClick={onClick}
     >
-      <span>{label}</span>
+      <CardFace card={card} />
     </button>
   );
 }

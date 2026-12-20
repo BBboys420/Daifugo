@@ -176,7 +176,7 @@ export function TableScreen({
         data-seat={seat.seat}
         aria-current={view.turn === seat.seat ? 'true' : undefined}
       >
-        {view.turn === seat.seat && <p className="turn-chip">この人の番</p>}
+        <p className="seat-name">{seat.name}</p>
         <div className="back-fan" aria-hidden="true">
           {Array.from({ length: Math.min(seat.count, 8) }, (_, cardIndex) => (
             <span
@@ -246,7 +246,6 @@ export function TableScreen({
       </section>
 
       <section className={`hand-panel${yourTurn ? ' acting' : ''}`} aria-current={yourTurn ? 'true' : undefined}>
-        {yourTurn && <p className="turn-chip self-chip">あなたの番</p>}
         {choice?.type === 'bomb' && (
           <section className="choice">
             <div className="row">
@@ -309,11 +308,9 @@ export function TableScreen({
             パス
           </button>
         </section>
-        {(reason || error) && (
-          <p className="error" role="alert">
-            {reason || error}
-          </p>
-        )}
+        <p className="error hand-message" role={reason || error ? 'alert' : undefined}>
+          {reason || error || '\u00a0'}
+        </p>
       </section>
     </main>
   );

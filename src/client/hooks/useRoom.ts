@@ -158,7 +158,9 @@ export function useRoom(code: string | null) {
         });
         const result = await readJson<Ack & { view?: RoomView; error?: string }>(response);
         if (result.view) setView((seen) => (seen && seen.version > result.view!.version ? seen : result.view!));
-        if (!result.ok) setError(result.error ?? '操作できませんでした。');
+        if (!result.ok && result.code !== 'stale' && result.error !== '対戦が進みました。最新の手番を確認してください。') {
+          setError(result.error ?? '操作できませんでした。');
+        }
         return;
       }
       const socket = socketRef.current;
@@ -170,7 +172,7 @@ export function useRoom(code: string | null) {
         if (!socket.connected) throw new Error();
         result = await socket.timeout(2500).emitWithAck('command', command);
       }
-      if (!result.ok) setError(result.error);
+      if (!result.ok && result.code !== 'stale' && result.error !== '対戦が進みました。最新の手番を確認してください。') setError(result.error);
     } catch {
       setError('操作結果を確認できませんでした。最新の画面を確認してください。');
     } finally {
