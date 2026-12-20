@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import type { ClientEvents, RoomAction, RoomView, ServerEvents } from '../../protocol/protocol.js';
+import type { Ack, ClientEvents, RoomAction, RoomView, ServerEvents } from '../../protocol/protocol.js';
+import { readJson } from '../api.js';
 
 type Status = 'connecting' | 'connected' | 'reconnecting' | 'join' | 'missing' | 'expired' | 'replaced';
 type TableSocket = Socket<ServerEvents, ClientEvents>;
@@ -15,23 +16,68 @@ export function useRoom(code: string | null) {
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const socketRef = useRef<TableSocket | null>(null);
+  const pollRef = useRef(false);
+  const viewRef = useRef<RoomView | undefined>(undefined);
   const sendingRef = useRef(false);
+
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
 
   useEffect(() => {
     if (!code) return;
     let hasJoined = false;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    pollRef.current = false;
     const socket: TableSocket = io({ auth: { code }, reconnectionDelayMax: 3000 });
     socketRef.current = socket;
-    socket.on('view', (next) => {
+
+    const applyView = (next: RoomView) => {
       hasJoined = true;
       setStatus('connected');
       setView((current) => (current && current.version > next.version ? current : next));
-    });
+    };
+
+    const poll = async () => {
+      if (stopped || !pollRef.current) return;
+      try {
+        const response = await fetch(`/api/rooms/${code}/view`, { credentials: 'same-origin' });
+        if (response.status === 404) {
+          setView(undefined);
+          setStatus('missing');
+          return;
+        }
+        if (response.status === 401) {
+          setView(undefined);
+          setStatus(hasJoined ? 'expired' : 'join');
+          return;
+        }
+        const next = await readJson<RoomView>(response);
+        if (!response.ok || next.protocol !== 2) throw new Error();
+        applyView(next);
+      } catch {
+        setStatus((current) => (current === 'connected' ? 'reconnecting' : current));
+      }
+      if (!stopped && pollRef.current) timer = setTimeout(poll, 800);
+    };
+
+    const startPoll = () => {
+      if (pollRef.current || stopped) return;
+      pollRef.current = true;
+      socket.removeAllListeners();
+      socket.disconnect();
+      socketRef.current = null;
+      void poll();
+    };
+
+    socket.on('view', applyView);
     socket.on('replaced', () => {
       setStatus('replaced');
       setError('別のタブでこの席が開かれました。');
     });
     socket.on('disconnect', (reason) => {
+      if (pollRef.current) return;
       if (reason === 'io server disconnect') {
         setView(undefined);
         setStatus((current) => (current === 'replaced' ? 'replaced' : 'expired'));
@@ -44,10 +90,15 @@ export function useRoom(code: string | null) {
       } else if (failure.message === 'LIMIT') {
         setStatus('expired');
         setError('接続数の上限に達しました。');
-      } else setStatus('reconnecting');
+      } else startPoll();
     });
     const onVisible = () => {
-      if (document.visibilityState !== 'visible' || !socket.disconnected) return;
+      if (document.visibilityState !== 'visible') return;
+      if (pollRef.current) {
+        void poll();
+        return;
+      }
+      if (!socket.disconnected) return;
       setStatus((current) => {
         if (current === 'replaced' || current === 'expired' || current === 'missing' || current === 'join') return current;
         socket.connect();
@@ -56,6 +107,8 @@ export function useRoom(code: string | null) {
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
       socket.removeAllListeners();
       socket.disconnect();
@@ -64,13 +117,27 @@ export function useRoom(code: string | null) {
   }, [code]);
 
   async function send(action: RoomAction) {
-    const socket = socketRef.current;
-    if (!socket?.connected || !view || sendingRef.current) return;
+    const current = viewRef.current;
+    if (!current || sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
     setError('');
-    const command = { id: requestId(), revision: view.revision, action };
+    const command = { id: requestId(), revision: current.revision, action };
     try {
+      if (pollRef.current && code) {
+        const response = await fetch(`/api/rooms/${code}/command`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify(command),
+        });
+        const result = await readJson<Ack & { view?: RoomView; error?: string }>(response);
+        if (result.view) setView((seen) => (seen && seen.version > result.view!.version ? seen : result.view!));
+        if (!result.ok) setError(result.error ?? '操作できませんでした。');
+        return;
+      }
+      const socket = socketRef.current;
+      if (!socket?.connected) return;
       let result;
       try {
         result = await socket.timeout(2500).emitWithAck('command', command);

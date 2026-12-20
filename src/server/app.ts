@@ -501,6 +501,88 @@ export function createApp(http: HttpServer, options: AppOptions = {}) {
     publish(room);
   });
 
+  function seated(request: Request, response: Response) {
+    const code = String(request.params.code ?? '');
+    if (!roomPattern.test(code)) {
+      response.status(400).json({ error: errorText.invalid_code, code: 'invalid_code' });
+      return null;
+    }
+    const room = rooms.get(code);
+    if (room) expire(room, Date.now());
+    if (!room || !rooms.has(code)) {
+      response.status(404).json({ error: errorText.missing, code: 'missing' });
+      return null;
+    }
+    const token = seatToken(request, code);
+    const seat = token ? seats.find((candidate) => room.players[candidate]?.token === token) : undefined;
+    if (seat === undefined) {
+      response.status(401).json({ error: errorText.seat, code: 'seat' });
+      return null;
+    }
+    const player = room.players[seat]!;
+    player.connected = true;
+    player.deadline = Date.now() + graceMs;
+    room.lastActivity = Date.now();
+    return { room, seat };
+  }
+
+  router.get('/api/rooms/:code/view', (request, response) => {
+    const found = seated(request, response);
+    if (!found) return;
+    response.json(
+      viewFor({
+        room: found.room,
+        you: found.seat,
+        game: found.room.game,
+        stats: found.room.stats,
+        turnDeadline: found.room.turnDeadline,
+        lastActions: found.room.lastActions,
+        reactions: found.room.reactions,
+      }),
+    );
+  });
+
+  router.post('/api/rooms/:code/command', (request, response) => {
+    const found = seated(request, response);
+    if (!found) return;
+    const parsed = commandSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ ok: false, error: errorText.payload, code: 'payload' });
+      return;
+    }
+    const command: Command = parsed.data as Command;
+    const payload = JSON.stringify(command);
+    const receipts = found.room.receipts[found.seat]!;
+    const receipt = receipts.get(command.id);
+    if (receipt) {
+      response.json(receipt.payload === payload ? receipt.result : { ok: false, error: errorText.duplicate, code: 'duplicate' });
+      return;
+    }
+    if (command.revision !== found.room.revision) {
+      response.json({ ok: false, error: errorText.stale, code: 'stale' });
+      return;
+    }
+    const result = apply(found.room, found.seat, command.action);
+    receipts.set(command.id, { payload, result });
+    if (receipts.size > 64) receipts.delete(receipts.keys().next().value!);
+    if (result.ok) {
+      found.room.lastActivity = Date.now();
+      publish(found.room, true, command.action.type !== 'react');
+    }
+    response.json({
+      ...result,
+      view: viewFor({
+        room: found.room,
+        you: found.seat,
+        game: found.room.game,
+        stats: found.room.stats,
+        turnDeadline: found.room.turnDeadline,
+        lastActions: found.room.lastActions,
+        reactions: found.room.reactions,
+      }),
+    });
+  });
+
   router.use('/api', (error: unknown, _request: Request, response: Response, _next: express.NextFunction) => {
     const status = error && typeof error === 'object' && 'status' in error && error.status === 413 ? 413 : 400;
     metrics.errors++;
