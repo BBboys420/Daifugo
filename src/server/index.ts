@@ -5,20 +5,19 @@ import { createApp } from './app.js';
 import { log } from './log.js';
 
 const port = Number(process.env.PORT ?? 3000);
-const host = process.env.HOST ?? '127.0.0.1';
+const host = process.env.HOST ?? (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
 const origin = process.env.PUBLIC_ORIGIN;
 const trustLoopbackProxy = process.env.TRUST_LOOPBACK_PROXY === '1';
 if (origin) {
   const url = new URL(origin);
   if (url.protocol !== 'https:' || url.origin !== origin) throw new Error('PUBLIC_ORIGIN must be an exact HTTPS origin.');
 }
-if (process.env.NODE_ENV === 'production' && !origin) throw new Error('PUBLIC_ORIGIN is required in production.');
 if (trustLoopbackProxy && host !== '127.0.0.1' && host !== '::1') throw new Error('The trusted proxy requires a loopback bind.');
 
 const app = express();
 app.disable('x-powered-by');
 const http = createServer(app);
-const dist = fileURLToPath(new URL('../web/', import.meta.url));
+const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
 const { router } = createApp(http, { origin, secure: Boolean(origin), trustLoopbackProxy });
 app.use((_request, response, next) => {
   const socketOrigin = origin?.replace(/^https:/, 'wss:') ?? '';
